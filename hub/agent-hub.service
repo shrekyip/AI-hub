@@ -1,0 +1,26 @@
+[Unit]
+Description=Agent Hub v1.4 - 多 agent 协作中枢
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agenthub
+Group=agenthub
+WorkingDirectory=/opt/agent-hub
+EnvironmentFile=/opt/agent-hub/.env
+ExecStart=/usr/bin/python3 /opt/agent-hub/server.py
+Restart=always
+RestartSec=5
+# 沙箱：中枢只需要读自己的代码、写自己的数据库
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/agent-hub
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

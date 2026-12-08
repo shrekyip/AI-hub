@@ -1,0 +1,172 @@
+{
+  "_说明": "初始化向导（scripts/hub-init.py）读这个文件，让部署的人自己选：部署方式、统筹的大脑、要接入哪些 agent。想加一种新的 agent / 大脑 / 部署方式，只改这个文件，不用碰代码。verified=true 表示作者实际跑通过；false 表示只是按通用方式给出的建议，没有验证过，用之前请自己试。",
+  "version": 1,
+
+  "deployments": {
+    "local": {
+      "title": "只在这台电脑上用（不需要服务器）",
+      "summary": "中枢跑在你自己的电脑上，只听本机。适合：先试用，或者你的 agent 都在同一台电脑上（命令行 agent、你自己的脚本、由中枢直接调用的模型接口）。",
+      "limits": "云端 agent（只能访问公网的）连不到它；电脑关机或休眠，中枢就停了。",
+      "bind": "127.0.0.1",
+      "public_url": "http://127.0.0.1:8765",
+      "reaches_cloud": false,
+      "verified": true
+    },
+    "tunnel": {
+      "title": "本机运行，用隧道让云端 agent 连进来（不买服务器）",
+      "summary": "中枢仍跑在你的电脑上，再用 Cloudflare Tunnel（要有域名和 Cloudflare 账号）把它安全地暴露成一个 https 地址；或者用 Tailscale 把所有 agent 的机器连成一个内网（每台机器都要装）。",
+      "limits": "电脑关机或休眠，所有 agent 都会离线；隧道的配置要你自己做（向导只告诉你该填什么地址）。",
+      "bind": "127.0.0.1",
+      "public_url": "https://你的隧道域名",
+      "needs_public_url": true,
+      "reaches_cloud": true,
+      "verified": false
+    },
+    "server": {
+      "title": "云服务器 / VPS（推荐，最稳）",
+      "summary": "找一台常开的 Linux 服务器（Ubuntu 22.04 为例，Python 3.8 以上），用自带的部署脚本装成系统服务，前面放 Caddy 自动申请 https 证书。",
+      "limits": "要有一台服务器和一个域名（没有域名可以用 Tailscale）。",
+      "bind": "127.0.0.1",
+      "public_url": "https://你的域名",
+      "needs_public_url": true,
+      "reaches_cloud": true,
+      "verified": true
+    }
+  },
+
+  "brains": {
+    "claude-code": {
+      "title": "Claude 订阅（用 Claude Code，不另花 API 钱）",
+      "needs": ["中枢所在的机器上先装好 Claude Code（claude 命令放在 /usr/local/bin，或用 HUB_CHIEF_CLI 写完整路径）", "在任意电脑上运行 claude setup-token，把拿到的令牌填进 .env 的 CLAUDE_CODE_OAUTH_TOKEN"],
+      "env": {"HUB_CHIEF_BACKEND": "cli"},
+      "secret_vars": ["CLAUDE_CODE_OAUTH_TOKEN"],
+      "verified": true
+    },
+    "claude-api": {
+      "title": "Claude API（按量付费，需要 API key）",
+      "needs": ["在 Claude Console 里建一个 API key，填进 .env 的 ANTHROPIC_API_KEY（和订阅是两回事，另计费）"],
+      "env": {"HUB_CHIEF_BACKEND": "api"},
+      "secret_vars": ["ANTHROPIC_API_KEY"],
+      "verified": true
+    },
+    "openai-compatible": {
+      "title": "任意 OpenAI 兼容接口（DeepSeek、OpenAI、本地模型等）",
+      "needs": ["选一个预设或自己填：接口地址（必须是 https，本地调试除外）、模型名、放 key 的环境变量名", "key 填进 .env 里对应的那个环境变量", "统筹需要模型支持函数调用（tool calls）；不支持的模型可能出不了结构化的方案"],
+      "env": {},
+      "presets": {
+        "deepseek": {"label": "DeepSeek", "base": "https://api.deepseek.com", "key_env": "DEEPSEEK_API_KEY", "model": "deepseek-flash", "price_in": 0.3, "price_out": 1.2, "verified": true,
+                     "note": "价格和模型名以官方价目页为准，这里只是起步值，请自己核对"},
+        "openai": {"label": "OpenAI", "base": "https://api.openai.com/v1", "key_env": "OPENAI_API_KEY", "model": "", "price_in": 1.0, "price_out": 4.0, "verified": false,
+                   "note": "模型名和价格请按官方最新的填；这个预设作者没有实测"},
+        "custom": {"label": "自定义（其他云服务或本地模型）", "base": "", "key_env": "CUSTOM_LLM_API_KEY", "model": "", "price_in": 0.0, "price_out": 0.0, "verified": false,
+                   "note": "本地模型（例如 Ollama 的 http://127.0.0.1:11434/v1）需要在 .env 里加 HUB_DEV=1 才允许非 https（同时会放宽口令长度检查，只能在本机调试时用）"}
+      },
+      "verified": true
+    },
+    "none": {
+      "title": "先不配大脑（用兜底规则）",
+      "needs": ["能拆任务、能派活，但不会比较各家方案、也不会分析变更影响；以后随时可以在 .env 里补"],
+      "env": {"HUB_CHIEF_BACKEND": "off"},
+      "secret_vars": [],
+      "verified": true
+    }
+  },
+
+  "modes": {
+    "poll-curl": {
+      "title": "定时任务 + 简单 HTTP 请求",
+      "summary": "agent 有定时任务功能、能执行 curl 或发 HTTP 请求，但装不了常驻程序。每 5–10 分钟醒来问一次中枢有没有活，没活时只回一行 NO_TASKS，几乎不耗额度。",
+      "agent_side": "在 agent 的环境变量或密钥栏里放 HUB_URL 和 HUB_TOKEN；口令不要写进提示词正文。",
+      "verified": true
+    },
+    "poll-runner": {
+      "title": "定时任务 + agent_runner.py 脚本",
+      "summary": "agent 能在自己的电脑里放文件、跑 Python。定时任务醒来时运行 agent_runner.py：它保活监听、领活，并可用“干净版”说明（只有任务资料，没有命令和链接，适合安全检查很严的 agent）。",
+      "agent_side": "把 scripts/agent_runner.py 和 agent_client.py 放进 ~/hub/，口令写进 ~/.hub/token（权限 600）。",
+      "verified": true
+    },
+    "webhook-wake": {
+      "title": "常驻监听 + webhook 叫醒（省额度）",
+      "summary": "agent 所在的电脑能长期跑后台程序，agent 平台又提供“被 webhook 触发”的任务。后台程序不占 agent 额度，有活时才用 webhook 叫醒它。",
+      "agent_side": "放 agent_runner.py、agent_client.py、wake_webhook.py；口令写进 ~/.hub/token，webhook 地址写进 ~/.hub/webhook（权限 600）；用 cron 每 5 分钟检查后台程序。",
+      "verified": true
+    },
+    "listener": {
+      "title": "常驻监听 + 运行你自己的命令",
+      "summary": "你在 agent 所在的机器上运行 agent_client.py --listen，收到事件时把内容写进文件，再用不经过 shell 的方式调你指定的命令（例如启动一个命令行 agent 或你自己的脚本）。",
+      "agent_side": "运行 agent_client.py --listen --on-task \"你的命令 {file}\"；HUB_URL 和 HUB_TOKEN 放环境变量。",
+      "verified": true
+    },
+    "internal-worker": {
+      "title": "中枢直接调用模型接口干活（不需要远端 agent）",
+      "summary": "不用在别处装任何东西：中枢自己调用一个 OpenAI 兼容的模型接口来完成文字类任务（文案、改写、翻译、整理、摘要）。只能做纯文字的活，不能操作电脑或浏览器。",
+      "agent_side": "只需要在 .env 里填它的 key；没有口令，不需要在别处配置。",
+      "verified": true
+    }
+  },
+
+  "agents": {
+    "workbuddy": {
+      "display": "WorkBuddy（桌面 agent，处理本地文件和 Office 文档）",
+      "where": "desktop",
+      "mode": "poll-curl",
+      "verified": true,
+      "verified_note": "作者实际在用：云端定时任务每 5–10 分钟醒来领活。",
+      "seed": "workbuddy"
+    },
+    "grok": {
+      "display": "Grok Bot（云电脑上的多 Bot 团队）",
+      "where": "cloud",
+      "mode": "webhook-wake",
+      "alt_modes": ["poll-runner"],
+      "verified": true,
+      "verified_note": "作者实际在用：后台监听不耗额度，有活时用 webhook 叫醒。",
+      "seed": "grok"
+    },
+    "muse": {
+      "display": "Muse（云端个人 agent）",
+      "where": "cloud",
+      "mode": "poll-runner",
+      "verified": true,
+      "verified_note": "作者实际在用：定时任务运行 agent_runner.py，用干净版说明。",
+      "seed": "muse",
+      "registry": {"display": "Muse"}
+    },
+    "deepseek": {
+      "display": "DeepSeek（由中枢直接调用，做批量文字活）",
+      "where": "internal",
+      "mode": "internal-worker",
+      "verified": true,
+      "verified_note": "作者实际在用：中枢内部执行，便宜，适合不赶时间的文字活。",
+      "seed": "deepseek",
+      "worker_preset": "deepseek"
+    },
+    "chatgpt": {
+      "display": "ChatGPT / OpenAI 模型",
+      "where": "internal",
+      "mode": "internal-worker",
+      "alt_modes": ["poll-curl"],
+      "verified": false,
+      "verified_note": "没有实测。默认做法：由中枢通过 OpenAI API 调用，只做文字类任务；如果你的 ChatGPT 环境能定时执行并发 HTTP 请求，也可以改用“定时任务 + 简单 HTTP 请求”，需要你自己试。",
+      "worker_preset": "openai",
+      "registry": {"display": "ChatGPT（OpenAI 模型）", "role": "通用文字 agent：写作、改写、分析、整理", "capabilities": ["文案", "改写", "翻译", "整理", "分析"], "skills": {}, "cost": {"plan": "按你实际订阅或 API 用量填", "monthly_usd": null, "usd_per_hour": 0}, "notes": "没有实测的登记，请按实际情况在看板“团队”页修改。", "latency_min": 5, "max_parallel": 1}
+    },
+    "cli-agent": {
+      "display": "命令行 agent（Claude Code、Codex CLI、Gemini CLI 等，或你自己的脚本）",
+      "where": "server",
+      "mode": "listener",
+      "verified": false,
+      "verified_note": "监听和“不经过 shell 调用你的命令”这套机制有自动测试；但具体哪个命令行工具怎么配，作者没有逐个实测。",
+      "registry": {"display": "命令行 agent", "role": "在服务器或你的电脑上运行的命令行 agent / 脚本", "capabilities": ["写代码", "文件处理", "脚本自动化"], "skills": {}, "cost": {"plan": "按你实际订阅或 API 用量填", "monthly_usd": null, "usd_per_hour": 0}, "notes": "没有实测的登记，请按实际情况在看板“团队”页修改。", "latency_min": 1, "max_parallel": 1}
+    },
+    "other-http": {
+      "display": "其他任何能发 HTTP 请求的 agent",
+      "where": "any",
+      "mode": "poll-curl",
+      "alt_modes": ["poll-runner", "listener", "webhook-wake"],
+      "verified": false,
+      "verified_note": "通用方式，没有针对具体产品验证。先选最简单的“定时任务 + 简单 HTTP 请求”，不行再换。",
+      "registry": {"display": "其他 agent", "role": "自定义 agent", "capabilities": [], "skills": {}, "cost": {"plan": "按实际填", "monthly_usd": null, "usd_per_hour": 0}, "notes": "没有实测的登记，请按实际情况在看板“团队”页修改。", "latency_min": 10, "max_parallel": 1}
+    }
+  }
+}

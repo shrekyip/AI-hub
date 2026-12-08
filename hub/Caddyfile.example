@@ -1,0 +1,15 @@
+# 中枢自己不加密，只听 127.0.0.1:8765。对外由 Caddy 自动申请证书、转发。
+# 1. 把一个域名（或子域名）解析到 Oracle 主机的公网 IP，把下面的 hub.example.com 换成它。
+# 2. sudo apt install caddy；把这个文件放到 /etc/caddy/Caddyfile；sudo systemctl reload caddy
+# 3. Oracle 控制台安全列表只放行 443（和申请证书用的 80），8765 不要对外开。
+# 没有域名：改用 Tailscale 把四台机器连成内网，各家填 http://<主机的 tailscale 名>:8765（HUB_BIND 改成 tailscale 的地址）。
+
+hub.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8765 {
+		flush_interval -1
+		transport http {
+			read_timeout 90s
+		}
+	}
+}

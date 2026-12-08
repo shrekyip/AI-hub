@@ -1,0 +1,73 @@
+{
+  "_说明": "各家的能力和成本登记。中枢第一次启动时读进数据库，之后以看板“团队”页上改的为准，不会被这个文件覆盖。skills 是 0 到 5 的熟练度初始估计（2026-11 按公开资料估的，不是实测），中枢会按每家实际交付的成功、失败、返工次数自动修正。cost 里的订阅档位和额度请按你实际买的填。",
+  "agents": {
+    "muse": {
+      "latency_min": 15,
+      "display": "Muse（Meta）",
+      "role": "云端个人 agent：策划、调研、写作、脚本、邮件日程、浏览器办事",
+      "capabilities": ["策划", "调研", "文案", "脚本", "文档", "邮件", "日程", "浏览器操作", "脚本自动化", "Google Drive", "采购支付", "项目管理"],
+      "skills": {"策划": 4.5, "调研": 4.5, "文案": 4.5, "脚本": 4, "文档": 4.5, "邮件": 4.5, "浏览器操作": 4, "后端开发": 3.5, "前端开发": 3, "数据分析": 4, "采购支付": 4, "客户开发": 3.5, "供应链": 3.5, "审核": 4, "项目管理": 4, "视频剪辑": 2, "发布": 2.5, "乐理": 3, "网站设计": 3, "运营": 3.5},
+      "cost": {"plan": "按你实际订阅填：Free / Power $20 / Maximum $100", "monthly_usd": null, "usd_per_hour": 0, "quota": "Power 每周 5 亿 token，Maximum 每周 30 亿 token，不结转"},
+      "notes": "消费级产品，没有对外 API；靠它云端电脑里常驻的 agent_client.py 接中枢。个别网站会拦它（如亚马逊）。",
+      "max_parallel": 2
+    },
+    "grok": {
+      "latency_min": 15,
+      "display": "Grok Bot（xAI）",
+      "role": "云端电脑上的多 Bot 团队：登录各类应用办事、发布、写代码、定时例程",
+      "capabilities": ["发布", "视频剪辑", "浏览器操作", "应用登录", "前端开发", "后端开发", "部署运维", "UI设计", "定时任务", "X运营", "小红书", "YouTube"],
+      "skills": {"发布": 4.5, "视频剪辑": 3.5, "浏览器操作": 4.5, "前端开发": 4.5, "后端开发": 4.5, "部署运维": 4, "UI设计": 3.5, "网站设计": 4, "运营": 4, "定时任务": 4, "调研": 4, "文案": 3.5, "策划": 3.5, "数据分析": 3.5, "审核": 3},
+      "bots": [],
+      "cost": {"plan": "按你实际订阅填：Premium $30 / Super $100 / Ultra $200", "monthly_usd": null, "usd_per_hour": 0, "quota": "每周一个用量池，和 Cursor、Grok 应用共用；超出部分预付"},
+      "notes": "同一账号下所有 Bot 共用一台云电脑（文件、登录状态都共享），所以中枢按一家算，具体哪个 Bot 干写在任务的 role 里。没有公开的外部触发 API，靠云电脑终端里常驻的 agent_client.py 接中枢。",
+      "max_parallel": 3
+    },
+    "workbuddy": {
+      "latency_min": 10,
+      "display": "WorkBuddy（腾讯）",
+      "role": "装在你 Windows 电脑上的桌面 agent：本地文件、Office 文档、定时任务、微信生态",
+      "capabilities": ["本地文件", "OneDrive", "Windows 脚本", "定时任务", "办公文档", "表格", "PPT", "微信", "企业微信", "MCP 连接器"],
+      "skills": {"本地文件": 5, "办公文档": 4.5, "表格": 4.5, "定时任务": 4, "数据分析": 3.5, "文案": 3.5, "调研": 3.5, "发布": 3, "微信": 4, "审核": 3, "脚本自动化": 3.5},
+      "cost": {"plan": "按你实际买的 Token 套餐填", "monthly_usd": null, "usd_per_hour": 0, "quota": "按 Token 额度包计费"},
+      "notes": "电脑关机它就离线，中枢会把它标成离线并拦住新派的活。适合放不赶时间、要碰本地文件的步骤。",
+      "max_parallel": 1
+    },
+    "claude": {
+      "latency_min": 1,
+      "display": "Claude（统筹）",
+      "role": "项目统筹：拆解、综合各家方案、分配、变更影响分析；也能直接做纯文字的步骤",
+      "capabilities": ["策划", "项目管理", "文案", "脚本", "审核", "调研", "乐理", "数据分析"],
+      "skills": {"策划": 5, "项目管理": 5, "文案": 4.5, "脚本": 4.5, "审核": 4.5, "乐理": 4, "数据分析": 4, "调研": 3},
+      "cost": {"plan": "订阅 / API / 备用模型（看板“团队”页切换）", "usd_per_hour": 0.3, "quota": "走订阅时和 Claude 订阅共用额度；走 API 时 Sonnet 5.5 输入 $2 / 输出 $10 每百万 token，每天上限见 HUB_CHIEF_DAILY_USD"},
+      "notes": "在中枢里直接调 API，只产出文字，不能上网、不能操作文件。"
+    },
+    "deepseek": {
+      "latency_min": 1,
+      "display": "DeepSeek（内部执行）",
+      "role": "批量文字活：文案、改写、翻译、整理、摘要。便宜，不赶时间、不需要多聪明的活派给它",
+      "capabilities": ["文案", "改写", "翻译", "整理", "摘要", "批量文字处理"],
+      "skills": {"文案": 3.5, "改写": 4, "翻译": 4, "整理": 4, "摘要": 4, "批量文字处理": 4, "策划": 2.5, "调研": 1.5, "审核": 2.5},
+      "cost": {"plan": "API 按量", "usd_per_hour": 0, "quota": "按 token 计费，单价以 HUB_CHIEF_MODELS 里登记的为准（默认输入 $0.3 / 输出 $1.2 每百万 token，上线前请按官网现价核对）；每天上限见 HUB_WORKER_DAILY_USD"},
+      "notes": "在中枢里直接调 DeepSeek 接口，只产出文字，不能上网、不能操作文件、不能看图或视频，一次最长约 8000 token，太长会被截断而失败。任务标题、说明、验收标准和上游成果会发到 DeepSeek 的外部接口：含敏感内容（客户资料、账号、未公开的商业信息）的活不要派给它。只有服务器 .env 里设了 HUB_WORKERS=deepseek 才会出现在团队里。",
+      "max_parallel": 1
+    },
+    "heygen": {
+      "kind": "provider",
+      "display": "HeyGen 数字人",
+      "role": "数字人口播视频",
+      "capabilities": ["数字人", "口播视频"],
+      "cost": {"plan": "API 按量", "usd_per_task": 2.31, "quota": "2026-11 官方按量价：Avatar III 每分钟 $0.60 到 $0.99，Avatar IV 每分钟 $2.31 到 $4.83，Avatar V 每分钟 $7.20；usd_per_task 按 1 分钟 Avatar IV 照片数字人估"},
+      "via": [],
+      "notes": "via 里填哪家 agent 手里有 HeyGen 的账号或 key。"
+    },
+    "minimax-music": {
+      "kind": "provider",
+      "display": "MiniMax Music 歌曲生成",
+      "role": "按歌词和风格提示词生成歌曲",
+      "capabilities": ["音乐生成", "歌曲生成"],
+      "cost": {"plan": "API 按量", "usd_per_task": 0.15, "quota": "官方按量约 $0.15 一首，让模型代写歌词另加 $0.01"},
+      "via": [],
+      "notes": "via 里填哪家 agent 手里有 MiniMax 的账号或 key。"
+    }
+  }
+}

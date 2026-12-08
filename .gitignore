@@ -1,0 +1,20 @@
+# 密钥和数据：绝不提交
+.env
+*.env
+!.env.example
+!hub/.env.example
+*.db
+*.db-wal
+*.db-shm
+backups/
+data/
+# Python
+__pycache__/
+*.pyc
+# 各家 agent 机器上的运行状态
+inbox/
+*.state.json
+.DS_Store
+
+# 公开版导出用的额外私人词（一行一个），不提交
+scripts/.public-blocklist

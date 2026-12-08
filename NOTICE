@@ -1,0 +1,27 @@
+Agent Hub
+Copyright (C) 2026 SHREKY
+
+本程序是自由软件，按 GNU Affero General Public License 第 3 版（AGPL-3.0-only）发布，全文见 LICENSE。
+本程序不提供任何担保。
+
+附加条款（依据 AGPL-3.0 第 7 条 (b) 项，保留指定的署名）：
+  任何包含本程序全部或部分代码的作品，包括修改版和以网络服务形式提供的版本，
+  必须在它向用户显示的法律声明里保留下面这一行署名（看板底部的版权行已经包含，请不要删掉）：
+
+      AI Project from SHREKY · 2026
+
+  这条只要求保留署名，不限制你修改、再分发或商业使用本程序，也不禁止你给自己的版本起别的名字。
+
+---
+
+This program is free software, released under the GNU Affero General Public License, version 3
+(AGPL-3.0-only); see LICENSE. It comes with ABSOLUTELY NO WARRANTY.
+
+Additional term under section 7(b) of the AGPL-3.0: any work containing this program, in whole or in part,
+including modified versions and versions offered as a network service, must preserve the following attribution
+in the legal notices it displays to users (the dashboard footer already contains it):
+
+      AI Project from SHREKY · 2026
+
+This term only requires preserving the attribution. It does not restrict modification, redistribution, commercial
+use, or naming your own version differently.

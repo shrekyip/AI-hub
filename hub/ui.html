@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Hub 调度台</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#edf0f3; --surface:#fff; --sunk:#e3e7ec; --ink:#16202a; --ink2:#51606f; --line:#cfd6de;
+  --doing:#1f6feb; --you:#b86a00; --done:#1b8553; --stuck:#c4352b; --wait:#8a94a0; --paused:#6c5b99;
+  --muse:#6b4fd8; --grok:#1d2733; --workbuddy:#0c8a8a; --claude:#a4532b; --owner:#b86a00; --other:#5f6b7a;
+  --r:6px; --font:"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#10161d; --surface:#18212b; --sunk:#0c1117; --ink:#e6ebf0; --ink2:#9aa7b5; --line:#2c3947;
+  --doing:#5b9bff; --you:#f0a63a; --done:#46c486; --stuck:#f0736a; --wait:#7d8997; --paused:#a996dc;
+  --muse:#9d87ff; --grok:#c9d3de; --workbuddy:#3fc4c4; --claude:#e08a5c; --owner:#f0a63a; --other:#9aa7b5;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--doing);text-decoration:none}
+.shell{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+nav{background:var(--ink);color:#e8edf2;padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+@media (prefers-color-scheme:dark){nav{background:#0a0f14}}
+nav .brand{font-size:19px;font-weight:700;letter-spacing:.02em;margin:0 6px 18px}
+nav .brand small{display:block;font-size:12px;font-weight:400;opacity:.6;letter-spacing:0}
+nav a{color:inherit;padding:8px 10px;border-radius:var(--r);display:flex;justify-content:space-between;align-items:center}
+nav a.on{background:rgba(255,255,255,.14)}
+nav a:hover{background:rgba(255,255,255,.08)}
+.legal{margin:28px 0 8px;font-size:12px;opacity:.6;line-height:1.7}
+.legal a{color:inherit;text-decoration:underline}
+nav .foot{margin-top:auto;font-size:12px;opacity:.65;padding:0 6px;line-height:1.7}
+.badge{background:var(--you);color:#fff;border-radius:99px;font-size:12px;padding:0 7px;font-weight:600}
+main{padding:26px 30px 80px;min-width:0;max-width:1320px}
+h1{font-size:25px;margin:0 0 4px;font-weight:700}
+h2{font-size:17px;margin:30px 0 10px;font-weight:700}
+h3{font-size:15px;margin:0 0 6px;font-weight:700}
+.sub{color:var(--ink2);font-size:13.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.list>div{padding:11px 14px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.list>div:first-child{border-top:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.chip.s-doing{color:var(--doing)}.chip.s-pending{color:var(--you)}.chip.s-done{color:var(--done)}
+.chip.s-blocked,.chip.s-failed{color:var(--stuck)}.chip.s-waiting,.chip.s-cancelled{color:var(--wait)}.chip.s-paused{color:var(--paused)}
+.who{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+.who i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--wait)}
+.dot.on{background:var(--done)}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden;min-width:80px}
+.bar>i{display:block;height:100%;background:var(--doing)}
+.bar.over>i{background:var(--stuck)}
+button{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:6px 13px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--ink2)}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.ok{background:var(--done);color:#fff;border-color:var(--done);font-weight:600}
+button.no{color:var(--stuck)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--doing);outline-offset:2px}
+input,select,textarea{border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;background:var(--surface);width:100%}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-size:13.5px;color:var(--ink2);margin:12px 0 4px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px;overflow-x:auto}
+.tabs button{border:0;background:none;border-radius:0;padding:9px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{border-bottom-color:var(--ink);font-weight:700}
+.map{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.map svg{display:block}
+.map text{font-family:var(--font);fill:var(--ink)}
+.map .lane{fill:var(--sunk);opacity:.45}
+.map .edge{fill:none;stroke:var(--wait);stroke-width:1.6}
+.map .edge.hot{stroke:var(--you);stroke-width:2.4}
+.map .node rect.box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.map .node{cursor:pointer}
+.map .outlink{cursor:pointer}.map .outlink:hover text{text-decoration:underline}
+.map .node.sel rect.box{stroke:var(--ink);stroke-width:2.4}
+.map .node.s-done rect.box{fill:color-mix(in srgb,var(--done) 14%,var(--surface))}
+.map .node.s-doing rect.box{stroke:var(--doing);stroke-width:2}
+.map .node.s-pending rect.box{stroke:var(--you);stroke-width:2;stroke-dasharray:5 3}
+.map .node.s-blocked rect.box,.map .node.s-failed rect.box{stroke:var(--stuck);stroke-width:2;fill:color-mix(in srgb,var(--stuck) 10%,var(--surface))}
+.map .node.s-cancelled{opacity:.4}
+.map .node.s-waiting text,.map .node.s-cancelled text{fill:var(--ink2)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.split>*{min-width:0}
+.row>span{white-space:nowrap}
+.kv{display:grid;grid-template-columns:86px 1fr;gap:4px 10px;font-size:13.5px;margin:8px 0}
+.kv dt{color:var(--ink2)}.kv dd{margin:0;word-break:break-word;white-space:pre-wrap}
+.doc{max-width:760px;line-height:1.75;font-size:15px}
+.doc p{white-space:pre-line;margin:.6em 0}
+.doc h2{margin:1.5em 0 .4em;font-size:1.25em}.doc h3{margin:1.3em 0 .3em;font-size:1.1em}.doc h4{margin:1.1em 0 .3em;font-size:1em}
+.doc ul,.doc ol{padding-left:1.5em;margin:.5em 0}.doc li{margin:.3em 0}
+.doc code{background:var(--sunk);padding:1px 5px;border-radius:4px;font-size:.92em}
+.doc blockquote{border-left:3px solid var(--line);margin:.8em 0;padding:.1em 12px;color:var(--ink2)}
+.doc hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.doc table{margin:.8em 0}
+.codebox{position:relative;background:var(--sunk);border-radius:var(--r);margin:.9em 0;padding:34px 14px 12px}
+.codebox.sect{padding-top:38px}.codebox .sh{position:absolute;top:10px;left:14px;font-weight:600;font-size:13px;color:var(--ink2)}
+.doc,.doc *{user-select:text;-webkit-user-select:text}
+.codebox pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;font-size:14px;line-height:1.65}
+.codebox .copy{position:absolute;top:6px;right:8px;padding:3px 12px;font-size:12px}
+.pre{white-space:pre-wrap;word-break:break-word;font-size:13.5px;background:var(--sunk);border-radius:var(--r);padding:9px 11px;max-height:260px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 9px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--ink2);font-weight:500;border-top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.gantt{position:relative;height:16px;background:var(--sunk);border-radius:3px;min-width:160px}
+.gantt i{position:absolute;top:2px;bottom:2px;border-radius:2px;min-width:3px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:var(--r);z-index:9;max-width:90vw}
+.warn{border-left:4px solid var(--you);padding:9px 12px;background:var(--surface);border-radius:0 var(--r) var(--r) 0;font-size:13.5px;margin:10px 0}
+.msg{font-size:13.5px;padding:6px 0;border-top:1px dashed var(--line)}
+.empty{color:var(--ink2);padding:22px;text-align:center}
+.login{max-width:380px;margin:14vh auto;padding:0 20px}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  nav{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;padding:6px;z-index:8;justify-content:space-around}
+  nav .brand,nav .foot{display:none}
+  nav a{flex-direction:column;font-size:12.5px;padding:6px 10px;gap:0}
+  main{padding:18px 14px 90px}
+  .split{grid-template-columns:minmax(0,1fr)}
+  h1{font-size:21px}
+}
+@media (prefers-reduced-motion:no-preference){.bar>i{transition:width .4s}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const $app = document.getElementById("app");
+const S = {token: null, me: null, ov: null, proj: null, tab: "board", sel: null, err: "", busy: false, draftPlan: null, confirmCancel: null};
+try { S.token = sessionStorage.getItem("hub_token"); } catch (e) {}
+const ST = {waiting: "等前置", pending: "待认领", doing: "进行中", done: "完成", blocked: "卡住", failed: "失败", cancelled: "已取消", paused: "暂停"};
+const PST = {proposing: "征集方案中", awaiting_approval: "计划等你批", running: "进行中", paused: "已暂停", done: "已完成", cancelled: "已取消"};
+const PCLS = {proposing: "waiting", awaiting_approval: "pending", running: "doing", paused: "paused", done: "done", cancelled: "cancelled"};
+const COLORS = {muse: "var(--muse)", grok: "var(--grok)", workbuddy: "var(--workbuddy)", claude: "var(--claude)"};
+
+function h(tag, attrs, ...kids) {
+  const svg = ["svg", "g", "rect", "path", "text", "title", "circle", "line", "tspan"].includes(tag);
+  const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value" && !svg) el.value = v;
+    else if (k === "checked" || k === "disabled" || k === "selected") el[k] = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+const color = (name, owner) => name === owner ? "var(--owner)" : COLORS[name] || "var(--other)";
+const who = name => h("span", {class: "who"}, h("i", {style: `background:${color(name, S.me && S.me.agent)}`}), name === (S.me && S.me.agent) ? "你" : name || "未分配");
+const chip = (st, label) => h("span", {class: `chip s-${st}`}, label || ST[st] || st);
+const tfmt = s => s ? new Date(s).toLocaleString("zh-CN", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
+const money = v => "$" + (Math.round((v || 0) * 100) / 100).toFixed(2);
+const bar = (pct, over) => h("div", {class: "bar" + (over ? " over" : "")}, h("i", {style: `width:${Math.max(0, Math.min(100, pct))}%`}));
+
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach(e => e.remove());
+  const t = h("div", {class: "toast", role: "status"}, msg);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 4200);
+}
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers: {"X-Hub-Token": S.token || "", "Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) { S.token = null; S.me = null; try { sessionStorage.removeItem("hub_token"); } catch (e) {} render(); throw new Error("口令不对"); }
+  if (!r.ok) throw new Error(j.error || `出错了（${r.status}）`);
+  return j;
+}
+async function act(fn, done) {
+  if (S.busy) return;
+  S.busy = true;
+  try { await fn(); if (done) toast(done); await load(); }
+  catch (e) { toast(e.message); }
+  finally { S.busy = false; }
+}
+const route = () => { const p = location.hash.replace(/^#\/?/, "").split("/"); return {page: p[0] || "home", id: p[1] ? decodeURIComponent(p[1]) : null}; };
+
+async function load() {
+  if (!S.token) return render();
+  try {
+    if (!S.me) S.me = await api("GET", "/api/me");
+    if (!S.me.owner) { S.err = "这个看板只给用户本人用。agent 请用 agent_client.py。"; return render(); }
+    S.ov = await api("GET", "/api/overview");
+    const r = route();
+    if ((r.page === "r" || r.page === "t") && r.id) S.res = (await api("GET", "/api/tasks/" + encodeURIComponent(r.id))).task;
+    if (r.page === "r" && r.id) S.resFiles = ((await api("GET", "/api/files?task=" + encodeURIComponent(r.id))).files || []).filter(f => f.task_id === r.id);
+    if (r.page === "h" && !S.hist.loaded) await histLoad(true);
+    if (r.page === "p" && r.id) S.proj = (await api("GET", "/api/projects/" + encodeURIComponent(r.id))).project;
+    S.err = "";
+  } catch (e) { S.err = e.message; }
+  render();
+}
+
+/* ---------- 线路图：一家 agent 一条泳道，从左到右是先后顺序 ---------- */
+function routeMap(nodes, opt) {
+  opt = opt || {};
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const depth = {};
+  const dep = id => { if (id in depth) return depth[id]; depth[id] = 0; const n = byId[id];
+    depth[id] = Math.max(0, ...(n.deps || []).filter(d => byId[d]).map(d => dep(d) + 1)); return depth[id]; };
+  nodes.forEach(n => dep(n.id));
+  const lanes = [...new Set(nodes.map(n => n.agent || ""))];
+  const cell = {}, laneRows = lanes.map(() => 1);
+  nodes.forEach(n => { const k = (n.agent || "") + "|" + depth[n.id]; n._row = (cell[k] = (cell[k] || 0) + 1) - 1;
+    const li = lanes.indexOf(n.agent || ""); laneRows[li] = Math.max(laneRows[li], n._row + 1); });
+  const CW = 178, BW = 150, BH = 42, RH = 54, LX = 92, PAD = 12;
+  const laneY = []; let y = PAD;
+  lanes.forEach((_, i) => { laneY.push(y); y += laneRows[i] * RH + 12; });
+  const W = LX + (Math.max(0, ...Object.values(depth)) + 1) * CW + PAD, H = y + PAD - 12;
+  const pos = n => ({x: LX + depth[n.id] * CW + 8, y: laneY[lanes.indexOf(n.agent || "")] + n._row * RH + 6});
+  const svg = h("svg", {width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.label || "任务线路图"});
+  lanes.forEach((a, i) => {
+    svg.append(h("rect", {class: "lane", x: 0, y: laneY[i], width: W, height: laneRows[i] * RH, rx: 4}));
+    svg.append(h("rect", {x: 0, y: laneY[i], width: 5, height: laneRows[i] * RH, fill: color(a, S.me.agent)}));
+    svg.append(h("text", {x: 14, y: laneY[i] + 22, "font-size": 13, "font-weight": 700}, a === S.me.agent ? "你" : a || "未分配"));
+  });
+  const hot = new Set(opt.critical || []);
+  nodes.forEach(n => (n.deps || []).forEach(d => { if (!byId[d]) return; const a = pos(byId[d]), b = pos(n);
+    const x1 = a.x + BW, y1 = a.y + BH / 2, x2 = b.x, y2 = b.y + BH / 2, mx = (x1 + x2) / 2;
+    svg.append(h("path", {class: "edge" + (hot.has(d) && hot.has(n.id) ? " hot" : ""), d: `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`})); }));
+  nodes.forEach(n => { const p = pos(n), t = n.title || "";
+    const g = h("g", {class: `node s-${n.status || "waiting"}` + (opt.sel === n.id ? " sel" : ""), tabindex: opt.onpick ? 0 : null,
+      onclick: opt.onpick ? () => opt.onpick(n.id) : null, onkeydown: opt.onpick ? e => { if (e.key === "Enter") opt.onpick(n.id); } : null},
+      h("title", {}, `${t}\n${n.agent || "未分配"}${n.sub ? "\n" + n.sub : ""}`),
+      h("rect", {class: "box", x: p.x, y: p.y, width: BW, height: BH, rx: n.approval ? 21 : 5}),
+      h("text", {x: p.x + 10, y: p.y + 18, "font-size": 13, "font-weight": 600}, t.length > 10 ? t.slice(0, 10) + "…" : t),
+      h("text", {x: p.x + 10, y: p.y + 34, "font-size": 11.5, fill: "var(--ink2)"}, n.sub || ""));
+    if (n.out) {   // 有成果的节点：右下角直接点开成果全文
+      const go = e => { e.stopPropagation(); location.hash = "#/r/" + n.id; };
+      g.append(h("g", {class: "outlink", tabindex: 0, role: "link", "aria-label": "打开成果全文：" + t, onclick: go, onkeydown: e => { if (e.key === "Enter") go(e); }},
+        h("rect", {x: p.x + BW - 56, y: p.y + BH - 22, width: 52, height: 18, rx: 9, fill: "none"}),
+        h("text", {x: p.x + BW - 10, y: p.y + 34, "font-size": 12, "text-anchor": "end", fill: "var(--link, #2563eb)", "font-weight": 600}, "成果 ↗")));
+    }
+    svg.append(g); });
+  return h("div", {class: "map"}, svg);
+}
+const planNodes = ns => ns.map(n => ({id: n.key, title: n.title, agent: n.agent || n.suggested_agent || "", deps: n.depends_on,
+  approval: n.type === "approval", sub: (n.est_hours != null ? n.est_hours + " 小时" : "") + (n.est_cost ? "  " + money(n.est_cost) : "") + (n.needs_approval ? "  需放行" : "")}));
+const taskNodes = ts => ts.map(t => ({id: t.id, out: !!t.result, title: t.title, agent: t.assignee, deps: t.depends_on, status: t.status, approval: t.type === "approval",
+  sub: (t.type === "approval" && t.status === "pending" ? "等你放行" : ST[t.status]) + (t.revision_pending ? "  待确认新要求" : "") + (t.status === "doing" && t.progress ? "  " + t.progress + "%" : "")}));
+
+/* ---------- 页面 ---------- */
+// 法律声明（AGPL 要求带界面的程序显示：版权、无担保、怎么看许可证）；署名行是公开版附加条款要求保留的
+function legalNotice() {
+  const src = S.me && S.me.source_url;
+  return h("div", {class: "legal"}, "Agent Hub · © AI Project from SHREKY · 2026 · 以 GNU AGPL-3.0 许可发布，不提供任何担保 · ",
+    h("a", {href: "https://www.gnu.org/licenses/agpl-3.0.html", target: "_blank", rel: "noopener noreferrer"}, "许可证"),
+    src ? [" · ", h("a", {href: src, target: "_blank", rel: "noopener noreferrer"}, "源代码")] : null);
+}
+function vLogin() {
+  const inp = h("input", {type: "password", placeholder: "你的口令", autocomplete: "current-password", "aria-label": "口令"});
+  const go = () => { S.token = inp.value.trim(); S.err = ""; try { sessionStorage.setItem("hub_token", S.token); } catch (e) {} load(); };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  return h("div", {class: "login"}, h("h1", {}, "Agent Hub 调度台"),
+    h("p", {class: "sub"}, "填部署时发给你本人的那个口令。口令只留在这个浏览器标签页里，关掉就没了。"),
+    h("label", {}, "口令"), inp, h("div", {style: "margin-top:14px"}, h("button", {class: "go", onclick: go}, "进入")),
+    S.err ? h("p", {class: "warn"}, S.err) : null, legalNotice());
+}
+
+function todoRow(t) {
+  // 属于项目的去项目页；独立任务（没有项目）去单独的任务页 #/t/任务号，在那里补充、重试、改派、取消
+  const open = t.project_id ? () => { location.hash = "#/p/" + t.project_id; if (t.task_id) { S.sel = t.task_id; S.tab = "board"; } if (t.kind === "plan") S.tab = "plan"; if (t.kind === "directive") S.tab = "change"; }
+    : t.task_id ? () => { S.confirmCancel = null; location.hash = "#/t/" + encodeURIComponent(t.task_id); } : null;
+  const label = {approval: "等你放行", plan: "计划等你批", directive: "变更等你确认", blocked: "卡住", failed: "失败"}[t.kind];
+  const btns = [];
+  if (t.kind === "approval") btns.push(
+    h("button", {class: "ok", onclick: () => act(() => api("POST", `/api/tasks/${t.task_id}/approve`, {approved: true}), "已放行")}, "放行"),
+    h("button", {class: "no", onclick: () => open ? open() : act(() => api("POST", `/api/tasks/${t.task_id}/approve`, {approved: false}), "已拒绝")}, open ? "拒绝（去写原因）" : "拒绝"));
+  if (open) btns.push(h("button", {class: ["blocked", "failed"].includes(t.kind) ? "ok" : "", onclick: open}, ["blocked", "failed"].includes(t.kind) ? "去处理" : "打开"));
+  return h("div", {}, h("div", {}, chip(t.kind === "approval" || t.kind === "plan" || t.kind === "directive" ? "pending" : t.kind, label), " ",
+    h("strong", {}, t.title), t.note ? h("div", {class: "sub"}, t.note) : null), h("div", {class: "row"}, btns));
+}
+
+function mdInline(s) {
+  const out = [], re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  let i = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > i) out.push(s.slice(i, m.index));
+    const t = m[0];
+    if (t[0] === "*") out.push(h("strong", {}, t.slice(2, -2)));
+    else if (t[0] === "`") out.push(h("code", {}, t.slice(1, -1)));
+    else { const mm = /\[([^\]]+)\]\((.+)\)/.exec(t); out.push(h("a", {href: mm[2], target: "_blank", rel: "noopener noreferrer"}, mm[1])); }
+    i = m.index + t.length;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
+async function copyText(txt, btn) {
+  try { await navigator.clipboard.writeText(txt); if (btn) { const o = btn.textContent; btn.textContent = "已复制"; setTimeout(() => { btn.textContent = o; }, 1500); } }
+  catch (e) { toast("复制失败，请手动选中文字"); }
+}
+/* 把 Markdown 成果排成好读的样子。只用 DOM 节点拼，不用 innerHTML，成果里的内容不会被当成网页执行 */
+const SECT = /^-{3,}\s*(\S.*?)\s*-{3,}\s*$/;
+function md(text) {
+  const lines = String(text || "").replace(/\r/g, "").split("\n"), out = [], LI = /^\s*([-*•]|\d+[.)])\s+/;
+  // 成果里用“--- 标题 ---”分块的（比如 Caption / Lyrics），每块单独成框，带一键复制
+  if (lines.some(l => SECT.test(l))) {
+    let cur = null;
+    const flush = () => {
+      if (!cur) return;
+      const body = cur.lines.join("\n").trim();
+      const b = h("button", {class: "copy", onclick: () => copyText(body, b)}, "复制这一块");
+      out.push(h("div", {class: "codebox sect"}, b, h("div", {class: "sh"}, cur.title), h("div", {class: "doc"}, md(body))));
+      cur = null;
+    };
+    const head = [];
+    for (const l of lines) {
+      const m = SECT.exec(l);
+      if (m) { flush(); cur = {title: m[1], lines: []}; }
+      else if (cur) cur.lines.push(l);
+      else head.push(l);
+    }
+    flush();
+    return [...md(head.join("\n")), ...out];
+  }
+  let i = 0;
+  while (i < lines.length) {
+    const ln = lines[i];
+    if (/^```/.test(ln)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      const code = buf.join("\n");
+      const b = h("button", {class: "copy", onclick: () => copyText(code, b)}, "复制");
+      out.push(h("div", {class: "codebox"}, b, h("pre", {}, code)));
+      continue;
+    }
+    let m = /^(#{1,6})\s+(.*)/.exec(ln);
+    if (m) { out.push(h("h" + Math.min(4, m[1].length + 1), {}, mdInline(m[2]))); i++; continue; }
+    if (LI.test(ln)) {
+      const ordered = /^\s*\d+[.)]/.test(ln), items = [];
+      while (i < lines.length && LI.test(lines[i]) && /^\s*\d+[.)]/.test(lines[i]) === ordered) items.push(h("li", {}, mdInline(lines[i++].replace(LI, ""))));
+      out.push(h(ordered ? "ol" : "ul", {}, items));
+      continue;
+    }
+    if (/^>\s?/.test(ln)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ""));
+      out.push(h("blockquote", {}, h("p", {}, mdInline(buf.join("\n")))));
+      continue;
+    }
+    if (/^-{3,}\s*$/.test(ln.trim())) { out.push(h("hr")); i++; continue; }
+    if (/^\|.*\|\s*$/.test(ln) && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const head = cells(ln); i += 2;
+      const rows = [];
+      while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+      out.push(h("table", {}, h("thead", {}, h("tr", {}, head.map(c => h("th", {}, mdInline(c))))),
+        h("tbody", {}, rows.map(r => h("tr", {}, r.map(c => h("td", {}, mdInline(c))))))));
+      continue;
+    }
+    if (!ln.trim()) { i++; continue; }
+    const buf = [ln]; i++;
+    while (i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|>|\|)/.test(lines[i]) && !LI.test(lines[i])) buf.push(lines[i++]);
+    out.push(h("p", {}, mdInline(buf.join("\n"))));
+  }
+  return out;
+}
+
+function vResult() {
+  const t = S.res;
+  if (!t || t.id !== route().id) return h("div", {class: "empty"}, S.err || "加载中…");
+  const text = t.result || "";
+  const cp = h("button", {onclick: () => copyText(text, cp)}, "复制全文");
+  const dl = () => {
+    const url = URL.createObjectURL(new Blob([text], {type: "text/markdown;charset=utf-8"})), a = document.createElement("a");
+    a.href = url; a.download = `${(t.title || "成果").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40)}-${t.id}.md`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const back = t.project_id ? "#/p/" + t.project_id : "#/";
+  return [h("div", {class: "spread"}, h("div", {}, h("a", {href: back}, "← 返回"), h("h1", {}, t.title),
+      h("div", {class: "row sub"}, chip(t.status), h("span", {}, t.assignee), t.done_at ? h("span", {}, "完成于 " + tfmt(t.done_at)) : null, h("span", {}, `共 ${text.length} 字`))),
+      h("div", {class: "row"}, text ? cp : null, text ? h("button", {onclick: dl}, "下载 .md") : null,
+        t.status === "done" ? null : h("button", {onclick: () => load()}, "刷新这一页"))),
+    resFiles(t),
+    h("div", {class: "doc panel"}, text ? md(text) : h("p", {class: "sub"}, "这个任务还没有成果。")),
+    (t.output_files || []).length ? h("p", {class: "sub"}, "产出文件：" + t.output_files.join("、")) : null];
+}
+
+/* 看起来是对方自己电脑上的路径（~/…、/home/…、C:\…、workspace、hidden_files）：用户和别的 agent 都打不开 */
+const LOCAL_PATH = /(^|[\s：:（(“"'])(~\/|\/home\/|\/Users\/|\/root\/|\/tmp\/|\/mnt\/|[A-Za-z]:\\)|hidden_files|workspace\//;
+function resFiles(t) {
+  const fs = (S.resFiles || []).filter(f => f.task_id === t.id), out = [];
+  const fmt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  const dl = async f => {
+    try {
+      const r = await fetch(`/api/files/${f.id}`, {headers: {"X-Hub-Token": S.token || ""}});
+      if (!r.ok) throw new Error("下载失败：" + r.status);
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+      a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { toast(e.message); }
+  };
+  if (fs.length) out.push(h("div", {class: "panel", style: "margin-bottom:10px"}, h("h3", {}, `交上来的文件（${fs.length}）`),
+    fs.map(f => h("div", {class: "row", style: "margin-top:6px;align-items:center"}, h("strong", {}, f.name),
+      h("span", {class: "sub"}, `${fmt(f.size)}　${f.uploaded_by} 上传　${f.expired ? "已过期" : "保留到 " + f.expires_at.slice(5, 16).replace("T", " ")}`),
+      f.expired ? null : h("button", {onclick: () => dl(f)}, "下载"),
+      f.expired ? null : h("button", {onclick: () => act(() => api("POST", `/api/files/${f.id}/keep`, {days: 90}), "已保留 90 天")}, "保留 90 天")))));
+  const mine = fs.some(f => f.uploaded_by === t.assignee);
+  const looksLocal = [t.result || "", ...(t.output_files || [])].some(x => LOCAL_PATH.test(x));
+  if (t.status === "done" && looksLocal && !mine) {
+    const ask = `请把这一步的成果原文交上来：把全文放进成果正文里（不要只写摘要或路径），成果文件请上传到这个任务（agent_client 用 --attach；或按任务说明里的上传命令）。你上次写的本地路径（比如 hidden_files 里的文件）只在你自己电脑上，用户和其他 agent 都打不开。`;
+    out.push(h("div", {class: "warn", style: "margin-bottom:10px"},
+      `原文没交上来：${t.assignee} 只交了摘要，文件留在它自己的电脑上（上面写的路径只有它能打开，中枢拿不到，也没法下载）。`,
+      h("div", {class: "row", style: "margin-top:8px"},
+        h("button", {class: "ok", onclick: () => act(() => api("POST", `/api/tasks/${t.id}/revise`, {reason: ask, reopen: true}), `已让 ${t.assignee} 把全文交上来`)}, `让 ${t.assignee} 把全文交上来`),
+        h("span", {class: "sub"}, "会把这一步打回返工（记作新一版），它下次醒来照做；交上来以后这里能看全文、能下载。"))));
+  }
+  return out;
+}
+
+/* 独立任务（不属于任何项目）的处理页：和项目看板里的任务详情一样，能补充后重做、原样重试、改派、取消 */
+function vTask() {
+  const t = S.res;
+  if (!t || t.id !== route().id) return h("div", {class: "empty"}, S.err || "加载中…");
+  const back = t.project_id ? "#/p/" + t.project_id : "#/";
+  return [h("div", {}, h("a", {href: back}, "← 返回"), h("h1", {}, t.title),
+    h("p", {class: "sub"}, t.project_id ? "这一步属于项目 " + t.project_id + "。" : "这是一个独立任务，不属于任何项目。")),
+    taskPanel({tasks: [t]}, t)];
+}
+
+function vHome() {
+  const o = S.ov;
+  const active = o.projects.filter(p => !["done", "cancelled"].includes(p.status) && p.kind === "project");
+  const pipes = o.projects.filter(p => !["done", "cancelled"].includes(p.status) && p.kind === "pipeline");
+  const closed = o.projects.filter(p => ["done", "cancelled"].includes(p.status)).slice(0, 8);
+  const card = p => h("a", {class: "panel", href: "#/p/" + p.id, style: "color:inherit;display:block"},
+    h("div", {class: "spread"}, h("h3", {}, p.title), chip(PCLS[p.status], PST[p.status])),
+    h("div", {class: "row", style: "margin:8px 0 6px"}, h("div", {style: "flex:1"}, bar(p.progress)), h("span", {class: "sub"}, `${p.counts.done || 0} / ${p.total} 步`)),
+    h("div", {class: "sub"}, `已花 ${money(p.spent_usd)}` + (p.budget_usd ? `，预算 ${money(p.budget_usd)}` : "") + (p.deadline ? `；截止 ${p.deadline.slice(0, 10)}` : "")));
+  return [
+    h("div", {class: "spread"}, h("div", {}, h("h1", {}, "调度台"), h("div", {class: "sub"}, `${active.length} 个项目在跑，${o.todo.length} 件事等你，本月已花 ${money(o.month_spend)}（订阅固定费 ${money(o.fixed_monthly)} 另计）`)),
+      h("div", {class: "row"}, h("button", {onclick: () => location.hash = "#/h"}, "历史项目"),
+        h("button", {class: "go", onclick: () => location.hash = "#/new"}, "立一个新项目"))),
+    !o.chief_ready ? h("div", {class: "warn"}, "还没配 Claude 的凭证，现在用的是兜底规则：能拆、能派，但不会比较方案和分析变更影响。在主机的 .env 里填订阅令牌 CLAUDE_CODE_OAUTH_TOKEN（走订阅）或 ANTHROPIC_API_KEY（按量计费）后重启。") : null,
+    o.chief_error ? h("div", {class: "warn"}, "Claude 最近一次调用有问题：" + o.chief_error) : null,
+    !o.push_channels.length ? h("div", {class: "warn"}, "一个推送渠道都没配，你只有打开这个页面才看得到待办。在 .env 里配 Telegram、邮件或企业微信。") : null,
+    h("h2", {}, "等你处理"),
+    o.todo.length ? h("div", {class: "list"}, o.todo.map(todoRow)) : h("div", {class: "panel empty"}, "现在没有等你处理的事。"),
+    h("h2", {}, "项目"),
+    active.length ? h("div", {class: "grid"}, active.map(card)) : h("div", {class: "panel empty"}, "还没有项目。点右上角立一个，把目标说清楚，各家会各出一份做法。"),
+    pipes.length ? [h("h2", {}, "agent 之间直接派的流水线"), h("div", {class: "grid"}, pipes.map(card))] : null,
+    h("h2", {}, "今天该动的"),
+    o.today.length ? h("div", {class: "list"}, o.today.map(i => h("div", {}, h("div", {}, who(i.assignee), "  ", i.title, h("div", {class: "sub"}, i.project)),
+      h("div", {class: "row"}, chip(i.status), h("span", {class: "sub"}, "计划 " + tfmt(i.start) + " 开始"))))) : h("div", {class: "panel empty"}, "今天没有排到的任务。"),
+    h("h2", {}, "最近交付"),
+    (o.recent || []).length ? h("div", {class: "list"}, o.recent.map(r => h("details", {},
+      h("summary", {}, who(r.assignee), "  ", r.title, h("span", {class: "sub"}, "  " + tfmt(r.done_at) + (r.project_id ? "" : "（没归到项目）"))),
+      h("div", {class: "pre", style: "max-height:180px"}, (r.result || "（没写结果）").slice(0, 600) + ((r.result || "").length > 600 || r.truncated ? "\n……" : "")),
+      h("div", {class: "row", style: "margin-top:6px"}, h("a", {href: "#/r/" + r.task_id}, "打开全文（排版好，可复制）"),
+        r.project_id ? h("a", {href: "#/p/" + r.project_id}, "打开所在项目") : null)))) : h("div", {class: "panel empty"}, "还没有交付的任务。"),
+    h("h2", {}, "团队"),
+    h("div", {class: "list"}, o.agents.filter(a => a.kind !== "human").map(a => h("div", {},
+      h("div", {}, h("span", {class: "dot" + (a.online ? " on" : "")}), " ", who(a.name), h("span", {class: "sub"}, "  " + (a.display || "") + (a.kind === "provider" ? "（垂直模型）" : ""))),
+      h("div", {class: "sub"}, a.kind === "provider" ? `经由 ${a.via.join("、") || "未指定"}` : `${a.online ? "在线" : "离线"}，在做 ${a.doing}，排队 ${a.queued}，本月 ${money(a.month_spend)}`)))),
+    closed.length ? [h("h2", {}, "已结束"), h("div", {class: "list"}, closed.map(p => h("div", {}, h("a", {href: "#/p/" + p.id}, p.title), chip(PCLS[p.status], PST[p.status])))),
+      h("p", {class: "sub"}, `这里只摆最近 ${closed.length} 个。`, h("a", {href: "#/h"}, `查看全部历史项目（共 ${o.closed_total != null ? o.closed_total : closed.length} 个已结束）`))] : null,
+  ];
+}
+
+/* ---------- 历史项目：所有项目（含已完成、已取消），能搜、能筛、能翻页 ---------- */
+/* ---------- 一步的完整过程：点开才去取，按时间先后 ---------- */
+S.tl = {id: null, open: false, items: null, err: ""};
+const TLK = {created: "建立", claimed: "领活", old_spec: "旧要求", old_result: "旧成果", note: "进度", message: "留言", file: "文件", model: "模型", done: "交付"};
+async function tlLoad(id) {
+  try {
+    const j = await api("GET", `/api/tasks/${encodeURIComponent(id)}/timeline`);
+    if (S.tl.id === id) { S.tl.items = j.items; S.tl.err = ""; }
+  } catch (e) { if (S.tl.id === id) S.tl.err = e.message; }
+  if (S.tl.id === id) keepRender();
+}
+async function dlFile(f) {
+  try {
+    const r = await fetch(`/api/files/${f.file_id}`, {headers: {"X-Hub-Token": S.token || ""}});
+    if (!r.ok) throw new Error("下载失败：" + r.status);
+    const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+    a.href = url; a.download = f.title.replace(/^交上来文件 /, "").replace(/（\d+ KB）$/, ""); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast(e.message); }
+}
+function tlBlock(t) {
+  if (!S.me.owner) return null;
+  const mine = S.tl.id === t.id && S.tl.open;
+  const body = !mine ? null : S.tl.err ? h("div", {class: "warn"}, S.tl.err) : !S.tl.items ? h("div", {class: "sub"}, "加载中…") :
+    S.tl.items.map(i => h("div", {style: "margin:8px 0;padding-left:10px;border-left:2px solid var(--line, #3a4658)"},
+      h("div", {class: "row", style: "align-items:center;flex-wrap:wrap"}, h("span", {class: "sub"}, tfmt(i.at)), chip(i.kind === "done" ? "done" : i.kind === "old_result" || i.kind === "old_spec" ? "paused" : "pending", TLK[i.kind] || i.kind),
+        i.who ? who(i.who) : null, h("span", {}, i.title),
+        i.kind === "file" && !i.expired ? h("button", {onclick: () => dlFile(i)}, "下载") : null, i.kind === "file" && i.expired ? h("span", {class: "sub"}, "（已过期）") : null),
+      i.text ? h("div", {class: "pre", style: "max-height:220px;margin-top:4px"}, i.text) : null,
+      i.truncated ? h("div", {class: "sub"}, "只显示了前 4000 字；完整内容点“导出这一步的完整过程”。") : null,
+      (i.output_files || []).length ? h("div", {class: "sub"}, "产出：" + i.output_files.join("、")) : null));
+  return h("details", {open: mine, style: "margin:10px 0", ontoggle: e => {
+      const o = e.target.open;
+      if (o && !(S.tl.id === t.id && S.tl.open)) { S.tl = {id: t.id, open: true, items: null, err: ""}; tlLoad(t.id); }
+      else if (!o && S.tl.id === t.id && S.tl.open) S.tl.open = false; }},
+    h("summary", {}, "这一步的过程（时间线：进度、留言、改过的旧要求和旧成果、文件）"), body);
+}
+
+S.hist = {q: "", status: "all", kind: "all", items: [], total: 0, counts: null, loaded: false, more: false};
+async function histLoad(reset) {
+  const H = S.hist, off = reset ? 0 : H.items.length;
+  const qs = new URLSearchParams({q: H.q, status: H.status, kind: H.kind, offset: off, limit: 30});
+  const j = await api("GET", "/api/projects/history?" + qs);
+  H.items = reset ? j.projects : H.items.concat(j.projects);
+  H.total = j.total; H.counts = j.counts; H.loaded = true;
+}
+function histGo(reset, fn) {
+  if (S.busy) return;
+  S.busy = true;
+  (async () => { try { if (fn) fn(); await histLoad(reset); } catch (e) { toast(e.message); } finally { S.busy = false; render(); } })();
+}
+function vHistory() {
+  const H = S.hist, c = H.counts || {};
+  const tab = (k, label) => h("button", {class: H.status === k ? "go" : "", onclick: () => histGo(true, () => { H.status = k; })}, `${label}${c[k] != null ? "（" + c[k] + "）" : ""}`);
+  const input = h("input", {type: "search", value: H.q, placeholder: "搜项目名、目标或项目号", style: "flex:1;min-width:200px",
+    onkeydown: e => { if (e.key === "Enter") histGo(true, () => { H.q = e.target.value.trim(); }); }});
+  const row = p => h("div", {}, h("div", {class: "spread"},
+    h("div", {}, h("a", {href: "#/p/" + p.id}, p.title), h("span", {class: "sub"}, p.kind === "pipeline" ? "  （agent 之间直接派的）" : "")),
+    chip(PCLS[p.status], PST[p.status])),
+    h("div", {class: "sub"}, `${p.id}　创建 ${(p.created_at || "").slice(0, 10)}　最后动 ${(p.updated_at || "").slice(0, 10)}　${p.counts.done || 0} / ${p.total} 步　已花 ${money(p.spent_usd)}`));
+  return [h("div", {}, h("a", {href: "#/"}, "← 返回调度台"), h("h1", {}, "历史项目"),
+    h("div", {class: "sub"}, "所有立过的项目都在这里，包括已完成和已取消的。点项目名进去，能看方案、计划、每一步的成果，也能导出完整过程。")),
+    h("div", {class: "row", style: "margin:10px 0"}, input, h("button", {onclick: () => histGo(true, () => { H.q = input.value.trim(); })}, "搜索")),
+    h("div", {class: "row", style: "margin-bottom:10px;flex-wrap:wrap"}, tab("all", "全部"), tab("open", "进行中"), tab("done", "已完成"), tab("cancelled", "已取消"),
+      h("select", {onchange: e => histGo(true, () => { H.kind = e.target.value; })},
+        [["all", "所有类型"], ["project", "只看项目"], ["pipeline", "只看直接派的流水线"]].map(([v, t]) => h("option", {value: v, selected: H.kind === v}, t)))),
+    H.items.length ? h("div", {class: "list"}, H.items.map(row)) : h("div", {class: "panel empty"}, H.loaded ? (H.q ? `没有找到包含“${H.q}”的项目。` : "这个分类下没有项目。") : "加载中…"),
+    H.items.length ? h("div", {class: "row", style: "margin-top:10px"}, h("span", {class: "sub"}, `共 ${H.total} 个，已显示 ${H.items.length} 个`),
+      H.items.length < H.total ? h("button", {onclick: () => histGo(false)}, "再看 30 个") : null) : null];
+}
+
+function vNew() {
+  const f = {};
+  const agents = S.ov.agents.filter(a => a.kind === "agent" || a.kind === "chief");
+  // 表单内容存在 S.newDraft 里：页面不管因为什么重建（自动刷新、操作后重新加载），已填的内容都不会丢
+  const d = S.newDraft || (S.newDraft = {title: "", brief: "", cons: "", deadline: "", budget: "", mins: "20", auto: "gated", prop: {}});
+  const inp = (k, attrs) => { const el = f[k] = h(attrs.tag || "input", attrs); el.value = d[k] ?? ""; el.addEventListener("input", () => { d[k] = el.value; }); el.addEventListener("change", () => { d[k] = el.value; }); return el; };
+  // 默认请谁出方案：优先用服务器配置的 HUB_DEFAULT_PROPOSERS；没配就是除用户本人和统筹（内部）以外的所有人。统筹只当大脑，要的话自己勾上
+  const cfgProp = (S.me && S.me.default_proposers) || [];
+  const DEFAULT_PROPOSERS = cfgProp.length ? cfgProp : agents.filter(a => (a.internal ? false : a.name !== S.me.agent)).map(a => a.name);
+  const boxes = agents.map(a => { if (!(a.name in d.prop)) d.prop[a.name] = DEFAULT_PROPOSERS.includes(a.name);
+    const c = h("input", {type: "checkbox", checked: d.prop[a.name], style: "width:auto"}); c._name = a.name; c.addEventListener("change", () => { d.prop[a.name] = c.checked; }); return c; });
+  const submit = () => act(async () => {
+    const b = {title: f.title.value, brief: f.brief.value, constraints: f.cons.value, autonomy: f.auto.value,
+      proposers: boxes.filter(c => c.checked).map(c => c._name), propose_minutes: Number(f.mins.value) || 20};
+    if (f.deadline.value) b.deadline = f.deadline.value;
+    if (f.budget.value) b.budget_usd = Number(f.budget.value);
+    const r = await api("POST", "/api/projects", b);
+    S.newDraft = null;
+    S.tab = "plan"; location.hash = "#/p/" + r.project_id;
+  }, "已立项，正在向各家征集方案");
+  return [h("h1", {}, "立一个新项目"), h("p", {class: "sub"}, "把目标说清楚就行，不用自己拆步骤。各家 agent 和 Claude 会各出一份做法，Claude 再比较、分工、估成本，最后由你批。"),
+    h("div", {class: "panel", style: "max-width:760px"},
+      h("label", {}, "项目名"), inp("title", {placeholder: "例如：雪地胎测评短视频"}),
+      h("label", {}, "目标和要求"), inp("brief", {tag: "textarea", style: "min-height:150px", placeholder: "要做成什么、给谁看、发到哪、手头已有什么素材、什么算做完。"}),
+      h("label", {}, "限制（可不填）"), inp("cons", {tag: "textarea", style: "min-height:60px", placeholder: "例如：不要露脸；数字人用 HeyGen；歌用 MiniMax Music 生成。"}),
+      h("div", {class: "row"}, h("div", {style: "flex:1;min-width:150px"}, h("label", {}, "截止日期"), inp("deadline", {type: "date"})),
+        h("div", {style: "flex:1;min-width:150px"}, h("label", {}, "预算（美元，花到这个数自动暂停）"), inp("budget", {type: "number", min: 0, step: "any"})),
+        h("div", {style: "flex:1;min-width:150px"}, h("label", {}, "等各家交方案最多等（分钟）"), inp("mins", {type: "number", min: 0}))),
+      h("label", {}, "发布、花钱这类步骤"), (() => { const s = inp("auto", {tag: "select"}); s.append(h("option", {value: "gated"}, "每次都先问我（推荐）"), h("option", {value: "high"}, "批了计划就一路做完，不再逐个问")); s.value = d.auto || "gated"; return s; })(),
+      h("label", {}, "请谁出方案"), h("div", {class: "row"}, agents.map((a, i) => h("label", {style: "margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"}, boxes[i], a.name, a.kind === "chief" ? "（统筹，不勾就只负责综合计划）" : a.internal ? (a.online ? "（内部执行，项目内容会发到外部接口）" : "（内部执行，还没配好）") : a.online ? "" : "（离线）"))),
+      h("div", {class: "row", style: "margin-top:18px"}, h("button", {class: "go", onclick: submit}, "立项并征集方案"), h("button", {onclick: () => { S.newDraft = null; location.hash = "#/"; }}, "取消")))];
+}
+
+function vPlan(p) {
+  const out = [];
+  const have = p.proposals.map(x => x.by);
+  if (p.status === "proposing") out.push(h("div", {class: "warn"}, `正在征集方案：已交 ${have.length} / ${p.proposers.length}（还差 ${p.proposers.filter(x => !have.includes(x)).join("、") || "无"}）。到 ${tfmt(p.propose_deadline)} 还没交的就不等了。`,
+    p.feedback ? ` 你上次的意见：${p.feedback}` : "", " ",
+    h("button", {onclick: () => act(() => api("POST", `/api/projects/${p.id}/synthesize`, {feedback: p.feedback || ""}), "不等了，开始综合")}, "不等了，现在就综合")));
+  const plan = p.plan && p.plan.nodes ? p.plan : null;
+  if (plan && p.plan_status !== "rejected") {
+    const draft = S.draftPlan && S.draftPlan.hash === p.plan_hash ? S.draftPlan : (S.draftPlan = {hash: p.plan_hash, nodes: JSON.parse(JSON.stringify(plan.nodes)), dirty: false});
+    const editable = p.status === "awaiting_approval";
+    const workers = S.ov.agents.filter(a => a.kind !== "provider").map(a => a.name);
+    out.push(h("h2", {}, editable ? "推荐计划（等你批）" : "已批准的计划"),
+      h("div", {class: "panel"}, h("div", {class: "row sub"}, who(plan.by === "hub" ? "规则" : plan.by), h("span", {style: "white-space:normal"}, `综合自 ${(plan.based_on || []).join("、") || "—"}；共 ${plan.nodes.length} 步，预计 ${plan.est_hours} 小时、${money(plan.est_cost)}`,
+        plan.source === "heuristic" ? "（规则兜底，没经过 Claude）" : "")), h("p", {style: "margin:8px 0 0;white-space:pre-wrap"}, plan.rationale)),
+      h("div", {style: "margin-top:10px"}, routeMap(planNodes(draft.nodes), {label: "推荐计划线路图"})));
+    out.push(h("div", {class: "panel", style: "margin-top:10px;overflow-x:auto"}, h("table", {},
+      h("tr", {}, h("th", {}, "步骤"), h("th", {}, "交给"), h("th", {class: "n"}, "小时"), h("th", {class: "n"}, "成本"), h("th", {}, "为什么 / 交付物")),
+      draft.nodes.map(n => h("tr", {}, h("td", {}, h("strong", {}, n.title), n.needs_approval ? " " : "", n.needs_approval ? chip("pending", "需放行") : null, h("div", {class: "sub"}, n.do)),
+        h("td", {}, editable && n.type !== "approval" ? (() => { const s = h("select", {style: "width:120px", "aria-label": n.title + " 交给谁", onchange: e => { n.agent = e.target.value; n.est_cost = null; draft.dirty = true; render(); }});
+          workers.forEach(w => s.append(h("option", {value: w, selected: w === n.agent}, w === S.me.agent ? "你" : w))); return s; })() : who(n.agent), n.role ? h("div", {class: "sub"}, n.role) : null),
+        h("td", {class: "n"}, n.est_hours), h("td", {class: "n"}, n.est_cost == null ? "重算" : money(n.est_cost)),
+        h("td", {class: "sub"}, n.why, n.deliverable ? h("div", {}, "交付：" + n.deliverable) : null, (n.tools || []).length ? h("div", {}, "用到：" + n.tools.join("、")) : null,
+          (n.requires || []).length ? h("div", {}, "要你准备：" + n.requires.join("、")) : null))))));
+    const fbBox = editable ? h("textarea", {style: "min-height:64px;margin-top:12px", "aria-label": "驳回意见", placeholder: "哪里不行？点“驳回，重新出”时，这段话会交给 Claude 重新出计划（批准可以不写）"}) : null;
+    if (editable) out.push(fbBox, h("div", {class: "row", style: "margin-top:12px"},
+      draft.dirty ? h("button", {class: "go", onclick: () => act(() => api("POST", `/api/projects/${p.id}/plan/edit`, {nodes: draft.nodes}), "改动已保存，成本已重算")}, "保存改动")
+        : h("button", {class: "ok", onclick: () => act(async () => { await api("POST", `/api/projects/${p.id}/plan/approve`, {approved: true, plan_hash: p.plan_hash}); S.tab = "board"; }, "已批准，开工")}, "批准并开工"),
+      h("button", {class: "no", onclick: () => act(() => api("POST", `/api/projects/${p.id}/plan/approve`, {approved: false, feedback: fbBox.value.trim()}), "已驳回，正在重新出计划")}, "驳回，重新出")));
+  }
+  out.push(h("h2", {}, `各家的方案（${p.proposals.length}）`));
+  if (!p.proposals.length) out.push(h("div", {class: "panel empty"}, "还没有方案交上来。"));
+  const canPick = ["proposing", "awaiting_approval"].includes(p.status);
+  const pick = x => canPick ? h("button", {onclick: () => act(() => api("POST", `/api/projects/${p.id}/plan/choose`, {proposal_id: x.id}), "已按这份方案生成计划")}, "就用这份") : null;
+  const stat = x => { const ns = x.nodes.filter(n => n.type !== "approval"), ag = n => n.agent || n.suggested_agent || "";
+    const key = Object.fromEntries(x.nodes.map(n => [n.key || n.id, n]));
+    let swaps = 0; x.nodes.forEach(n => (n.depends_on || n.deps || []).forEach(d => { const a = ag(n), b = key[d] ? ag(key[d]) : ""; if (a && b && a !== b) swaps++; }));
+    return {steps: ns.length, who: [...new Set(ns.map(ag).filter(Boolean))], swaps}; };
+  if (p.proposals.length > 1) {
+    const st = p.proposals.map(stat);
+    const row = (label, cell) => h("tr", {}, h("th", {style: "text-align:left;white-space:nowrap"}, label), p.proposals.map((x, i) => h("td", {style: "vertical-align:top"}, cell(x, st[i]))));
+    out.push(h("div", {class: "panel", style: "margin-bottom:12px;overflow-x:auto"}, h("table", {},
+      h("tr", {}, h("th", {}, "对比"), p.proposals.map(x => h("th", {style: "text-align:left"}, who(x.by), x.source === "template" ? h("span", {class: "sub"}, "（模板）") : null))),
+      row("步骤数", (x, s) => String(s.steps)),
+      row("预计总时长", x => `${x.est_hours} 小时`),
+      row("预计成本", x => money(x.est_cost)),
+      row("涉及谁做", (x, s) => s.who.length ? s.who.join("、") : "没指定"),
+      row("换人次数", (x, s) => s.who.length ? String(s.swaps) : "—"),
+      row("思路", x => h("span", {class: "sub"}, x.summary || "—")),
+      row("风险", x => h("span", {class: "sub"}, x.risks || "—")),
+      row("", x => pick(x)))));
+  }
+  out.push(h("div", {style: "display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start"},
+    p.proposals.map(x => h("div", {class: "panel", style: "min-width:0"},
+      h("div", {class: "spread", style: "margin-bottom:6px"}, h("div", {}, who(x.by), h("span", {class: "sub"}, `  ${x.nodes.length} 步，预计 ${x.est_hours} 小时、${money(x.est_cost)}` + (x.source === "template" ? "（通用模板）" : ""))), pick(x)),
+      x.summary ? h("p", {class: "sub", style: "margin:0 0 6px"}, x.summary + (x.risks ? "　风险：" + x.risks : "")) : null,
+      h("div", {style: "overflow-x:auto"}, routeMap(planNodes(x.nodes), {label: x.by + " 的方案线路图"})),
+      h("details", {style: "margin-top:8px"}, h("summary", {}, "展开每一步的做法和交付物"),
+        x.nodes.map((n, i) => h("div", {style: "margin:8px 0;padding-top:8px;border-top:1px solid var(--line)"},
+          h("strong", {}, `${i + 1}. ${n.title}`), h("span", {class: "sub"}, `　${n.agent || n.suggested_agent || "未指定"}，${n.est_hours ?? "?"} 小时`),
+          h("div", {class: "sub", style: "white-space:pre-wrap"}, n.do || ""), n.deliverable ? h("div", {class: "sub"}, "交付：" + n.deliverable) : null,
+          (n.depends_on || []).length ? h("div", {class: "sub"}, "依赖：" + n.depends_on.join("、")) : null)))))));
+  return out;
+}
+
+function keepRender() { const snap = snapForm(); render(); restoreForm(snap); }  // 重画页面但不丢掉已经填的字
+
+function taskPanel(p, t) {
+  const post = (a, b, ok) => act(() => api("POST", `/api/tasks/${t.id}/${a}`, b || {}), ok);
+  const me = S.me.agent, live = !["done", "cancelled"].includes(t.status), stuck = ["blocked", "failed"].includes(t.status);
+  const ag = (S.ov.agents || []).find(a => a.name === t.assignee) || {};
+  const internal = ag.kind === "chief" || ag.internal === true;  // 中枢自己执行的（claude、deepseek）：只读任务要求，不读留言
+  const box = h("div", {class: "panel"});
+  box.append(h("div", {class: "spread"}, h("h3", {}, t.title), chip(t.status, t.type === "approval" && t.status === "pending" ? "等你放行" : null)),
+    h("dl", {class: "kv"}, h("dt", {}, "交给"), h("dd", {}, who(t.assignee), t.role ? " / " + t.role : ""),
+      h("dt", {}, "要求"), h("dd", {}, t.spec || "—"), t.acceptance ? [h("dt", {}, "验收"), h("dd", {}, t.acceptance)] : null,
+      h("dt", {}, "版本"), h("dd", {}, `第 ${t.rev} 版` + (t.revision_pending ? "（对方还没确认新要求）" : "")),
+      h("dt", {}, "工时 / 成本"), h("dd", {}, `预计 ${t.est_hours ?? "—"} 小时、${money(t.est_cost)}；实际 ${money(t.actual_cost)}`),
+      t.note && !stuck ? [h("dt", {}, "说明"), h("dd", {}, t.note)] : null,
+      (t.output_files || []).length ? [h("dt", {}, "产出"), h("dd", {}, t.output_files.join("\n"))] : null));
+  if (stuck) box.append(h("div", {class: "warn"}, (t.status === "failed" ? "失败了：" : "卡住了：") + (t.note || "没写原因")));
+  if (t.result) box.append(h("div", {class: "pre"}, t.result), h("p", {style: "margin:6px 0 0"}, h("a", {href: "#/r/" + t.id}, "打开全文（排版好，可复制）")));
+  const tlb = tlBlock(t);
+  if (tlb) box.append(tlb);  // 直接 append(null) 会写出“null”字样
+  const goto = u => h("a", {href: "#", onclick: e => { e.preventDefault(); S.sel = u.id; S.confirmCancel = null; render(); }}, `${u.title}（${ST[u.status] || u.status}）`);
+  const ups = (t.depends_on || []).map(id => p.tasks.find(x => x.id === id)).filter(Boolean);
+  if (t.status === "waiting") ups.filter(u => !["done", "cancelled"].includes(u.status)).forEach(u =>
+    box.append(h("div", {class: "sub", style: "margin:6px 0"}, ["blocked", "failed", "paused"].includes(u.status) ? "卡在上游：" : "在等上游：", goto(u), "　点一下过去处理")));
+  if (t.type === "approval" && stuck && ups.length) box.append(h("div", {class: "sub", style: "margin:6px 0"}, "要让前面的人重做：去上游步骤点“打回返工”。上游：", ups.map(goto)));
+  const say = () => ta ? ta.value.trim() : "";
+  const need = what => { const v = say(); if (!v) toast(`先在上面的框里写${what}`); return v; };
+  const showBox = t.type === "approval" ? ["pending", "blocked"].includes(t.status) : t.status !== "cancelled";
+  const ta = showBox ? h("textarea", {style: "min-height:64px", "aria-label": "补充信息或反馈",
+    placeholder: t.type === "approval" ? "拒绝的原因写这里（放行可以不写）" : stuck ? "缺什么资料、要改成怎样、你的看法，写这里" : "补充、反馈、新要求、返工原因，都写这里"}) : null;
+  if (ta) box.append(h("div", {class: "sub", style: "margin:8px 0 4px"}, stuck ? "写完点“补充后重做”：你写的会加进这一步的要求（记作新一版），然后重新派出。" : "想补充、反馈或改要求，写在下面，再点下面对应的按钮。"), ta);
+  const btns = [];
+  if (t.type === "approval" && t.status === "pending") btns.push(h("button", {class: "ok", onclick: () => post("approve", {approved: true, note: say()}, "已放行")}, "放行"),
+    h("button", {class: "no", onclick: () => { const w = need("拒绝的原因"); if (w) post("approve", {approved: false, note: w}, "已拒绝"); }}, "拒绝"));
+  if (t.type === "approval" && t.status === "blocked") btns.push(h("button", {class: "ok", onclick: () => post("retry", {}, "已重新交给你审批")}, "重新交给我审批（我改主意了）"));
+  if (t.type === "work" && t.assignee === me && ["pending", "doing"].includes(t.status)) btns.push(h("button", {class: "ok", onclick: () => act(async () => {
+    if (t.status === "pending") await api("POST", `/api/tasks/${t.id}/claim`, {});
+    await api("POST", `/api/tasks/${t.id}/complete`, {result: say() || "已完成"}); }, "已标记完成")}, "我做完了"));
+  if (t.type === "work") {
+    if (stuck) btns.push(h("button", {class: "ok", onclick: () => { const v = need("补充信息或反馈"); if (v) post("retry", {supplement: v}, "已补充，重新派出"); }}, "补充后重做"),
+      h("button", {onclick: () => post("retry", {}, "已重新派出")}, "原样重试"));
+    else if (t.status === "done") btns.push(h("button", {onclick: () => { const v = need("返工的原因和新要求"); if (v) post("revise", {reason: v, reopen: true}, "要求已改，对方会收到"); }}, "打回返工"));
+    else if (live) btns.push(h("button", {onclick: () => { const v = need("新的要求"); if (v) post("revise", {reason: v, reopen: false}, "要求已改，对方会收到"); }}, "改要求"));
+    if (["waiting", "pending", "doing"].includes(t.status)) btns.push(h("button", {onclick: () => post("pause", {}, "已暂停")}, "暂停"));
+    if (t.status === "paused") btns.push(h("button", {onclick: () => post("resume", {}, "已恢复")}, "恢复"));
+    if (live) { const s = h("select", {style: "width:auto", "aria-label": "改派给", onchange: e => { if (e.target.value) post("reassign", {to_agent: e.target.value, force: true}, "已改派"); }}, h("option", {value: ""}, "改派给…"));
+      S.ov.agents.filter(a => (a.kind === "agent" || a.kind === "chief") && a.name !== t.assignee).forEach(a => s.append(h("option", {value: a.name}, a.name + (a.online ? "" : "（离线）")))); btns.push(s); }
+  }
+  if (live) {  // 取消要点两次：第二次在页面里确认，不用浏览器弹窗（有些浏览器会把弹窗直接屏蔽，按钮就像点不动）
+    if (S.confirmCancel === t.id) btns.push(h("span", {class: "sub"}, "取消后，下游会当它已跳过，继续往下走。"),
+      h("button", {class: "no", onclick: () => { S.confirmCancel = null; post("cancel", {}, "已取消"); }}, "确定取消"),
+      h("button", {onclick: () => { S.confirmCancel = null; keepRender(); }}, "先不取消"));
+    else btns.push(h("button", {class: "no", onclick: () => { S.confirmCancel = t.id; keepRender(); }}, "取消这一步"));
+  }
+  if (S.me.owner) btns.push(h("button", {onclick: () => exportTrace(`/api/tasks/${t.id}/trace`, `${t.id}-完整过程.md`)}, "导出这一步的完整过程"));
+  box.append(h("div", {class: "row", style: "margin:10px 0"}, btns));
+  if (t.type === "work" && t.assignee !== me) {
+    if (internal) box.append(h("div", {class: "sub"}, `${t.assignee} 是中枢自己执行的，看不到留言。要让它看到新信息，用“补充后重做”（没卡住时用“改要求”）。`));
+    else {
+      const inp = h("input", {placeholder: `直接跟 ${t.assignee} 说一句`, "aria-label": "留言"});
+      const send = () => { if (inp.value.trim()) act(() => api("POST", `/api/tasks/${t.id}/messages`, {to_agent: t.assignee, body: inp.value.trim()}), "已发给 " + t.assignee); };
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+      box.append(h("div", {class: "row", style: "flex-wrap:nowrap"}, inp, h("button", {onclick: send}, "发送")));
+    }
+  }
+  const extra = h("div", {});
+  box.append(extra);
+  api("GET", `/api/tasks/${t.id}`).then(r => { (r.task.notes || []).slice(-8).forEach(n => extra.append(h("div", {class: "msg"}, h("strong", {}, n.agent), " 笔记  ", h("span", {class: "sub"}, tfmt(n.created_at)), h("div", {}, n.body)))); }).catch(() => {});
+  api("GET", `/api/tasks/${t.id}/messages`).then(r => { r.messages.slice(-12).forEach(m => extra.append(h("div", {class: "msg"}, h("strong", {}, m.from_agent === me ? "你" : m.from_agent), " → ", m.to_agent === me ? "你" : m.to_agent, "  ", h("span", {class: "sub"}, tfmt(m.created_at) + (m.read_at ? " 已读" : "")), h("div", {}, m.body)))); }).catch(() => {});
+  return box;
+}
+
+function vBoard(p) {
+  if (!p.tasks.length) return h("div", {class: "panel empty"}, "计划批了之后，任务会出现在这里。先去“方案与计划”。");
+  const sel = p.tasks.find(t => t.id === S.sel) || p.tasks.find(t => t.type === "approval" && t.status === "pending") || p.tasks.find(t => ["blocked", "failed"].includes(t.status)) || p.tasks.find(t => t.status === "doing") || p.tasks[0];
+  const order = ["doing", "pending", "blocked", "failed", "paused", "waiting", "done", "cancelled"];
+  return h("div", {class: "split"}, h("div", {},
+    routeMap(taskNodes(p.tasks), {sel: sel.id, critical: p.schedule.critical_path, onpick: id => { S.sel = id; S.confirmCancel = null; render(); }, label: "执行看板线路图"}),
+    h("p", {class: "sub"}, "一家一条道，从左到右是先后。虚线框是待认领，蓝框是在做，橙色连线是决定完工时间的那条关键路径。点任何一步看详情、改要求。"),
+    h("div", {class: "list"}, [...p.tasks].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(t => h("div", {style: "cursor:pointer", onclick: () => { S.sel = t.id; S.confirmCancel = null; render(); }},
+      h("div", {}, who(t.assignee), "  ", t.title), h("div", {class: "row"}, t.revision_pending ? chip("pending", "待确认新要求") : null, chip(t.status, t.type === "approval" && t.status === "pending" ? "等你放行" : null)))))),
+    taskPanel(p, sel));
+}
+
+function vSchedule(p) {
+  const s = p.schedule, items = s.items.filter(i => i.status !== "done");
+  if (!items.length) return h("div", {class: "panel empty"}, p.tasks.length ? "所有任务都做完了。" : "计划批了之后这里会排出每天、每周要做的事。");
+  const t0 = Date.now(), t1 = Math.max(...items.map(i => +new Date(i.finish)), t0 + 3600e3);
+  const days = {};
+  items.forEach(i => (days[i.start_day <= s.today ? s.today : i.start_day] = days[i.start_day <= s.today ? s.today : i.start_day] || []).push(i));
+  const wk = d => { const x = new Date(d + "T12:00:00"); const m = new Date(x); m.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return m.toISOString().slice(0, 10); };
+  const weeks = {};
+  Object.keys(days).sort().forEach(d => (weeks[wk(d)] = weeks[wk(d)] || []).push(d));
+  const late = p.deadline && s.projected_finish && s.projected_finish.slice(0, 10) > p.deadline.slice(0, 10);
+  return [h("div", {class: late ? "warn" : "panel"}, `按现在的进度，预计 ${tfmt(s.projected_finish)} 做完` + (p.deadline ? `；截止 ${p.deadline.slice(0, 10)}` + (late ? "，会超期。看关键路径上能不能换人、砍步骤或并行。" : "，来得及。") : "。"),
+    h("div", {class: "sub"}, `排程按每步的预计工时和每家的并行上限算，时区 ${s.tz}；要你点的步骤只排在 9 点到 22 点。`)),
+    Object.keys(weeks).sort().map(w => [h("h2", {}, (w === wk(s.today) ? "本周" : w + " 这一周") + `（${weeks[w].reduce((n, d) => n + days[d].length, 0)} 步）`),
+      weeks[w].map(d => h("div", {class: "panel", style: "margin-bottom:10px"}, h("h3", {}, d === s.today ? "今天" : d.slice(5).replace("-", " 月 ") + " 日"),
+        h("table", {}, days[d].map(i => h("tr", {}, h("td", {style: "width:110px"}, who(i.assignee)), h("td", {}, i.title, s.critical_path.includes(i.task_id) ? h("span", {class: "sub"}, "  关键路径") : null),
+          h("td", {style: "width:74px"}, chip(i.status)), h("td", {style: "width:34%"}, h("div", {class: "gantt", title: `${tfmt(i.start)} 到 ${tfmt(i.finish)}`},
+            h("i", {style: `left:${100 * Math.max(0, +new Date(i.start) - t0) / (t1 - t0)}%;width:${Math.max(1.5, 100 * (+new Date(i.finish) - Math.max(t0, +new Date(i.start))) / (t1 - t0))}%;background:${color(i.assignee, S.me.agent)}`}))),
+          h("td", {class: "sub n", style: "width:150px"}, tfmt(i.start) + " 起"))))))])];
+}
+
+function vResources(p) {
+  const r = p.resources, done = new Set((p.flags.requires_done) || []);
+  const tot = r.agents.reduce((a, x) => ({e: a.e + x.est_cost, c: a.c + x.actual_cost}), {e: 0, c: 0});
+  const max = Math.max(1, ...r.agents.map(x => Math.max(x.est_cost, x.actual_cost)));
+  return [h("div", {class: "panel"}, h("div", {class: "spread"}, h("div", {}, h("h3", {}, "花费"), h("div", {class: "sub"}, `已花 ${money(tot.c)}，计划估算 ${money(tot.e)}` + (p.budget_usd ? `，预算 ${money(p.budget_usd)}` : "，没设预算"))),
+    p.budget_usd ? h("div", {style: "width:240px"}, bar(100 * tot.c / p.budget_usd, tot.c >= p.budget_usd)) : null)),
+    h("h2", {}, "各家的消耗"),
+    h("div", {class: "panel", style: "overflow-x:auto"}, h("table", {}, h("tr", {}, h("th", {}, "谁"), h("th", {class: "n"}, "步数"), h("th", {class: "n"}, "预计小时"), h("th", {class: "n"}, "预计成本"), h("th", {class: "n"}, "实际成本"), h("th", {class: "n"}, "用时（分）"), h("th", {style: "width:30%"}, "预计与实际")),
+      r.agents.map(x => h("tr", {}, h("td", {}, who(x.agent)), h("td", {class: "n"}, `${x.done} / ${x.tasks}`), h("td", {class: "n"}, x.est_hours), h("td", {class: "n"}, money(x.est_cost)), h("td", {class: "n"}, money(x.actual_cost)), h("td", {class: "n"}, Math.round(x.minutes)),
+        h("td", {}, h("div", {class: "gantt"}, h("i", {style: `left:0;width:${100 * x.est_cost / max}%;background:var(--wait);opacity:.5`}), h("i", {style: `left:0;top:6px;width:${100 * x.actual_cost / max}%;background:${color(x.agent, S.me.agent)}`}))))))),
+    h("p", {class: "sub"}, "实际成本来自各家完成时报的用量；没报的按“认领到完成的时长 × 团队页登记的每小时成本”估。订阅的固定月费不摊进项目，在首页单独列。"),
+    h("h2", {}, "要你准备的东西"),
+    r.requires.length ? h("div", {class: "list"}, r.requires.map(x => h("div", {}, h("label", {style: "margin:0;display:flex;gap:8px;align-items:center;color:var(--ink)"},
+      h("input", {type: "checkbox", style: "width:auto", checked: done.has(x), onchange: e => act(() => api("POST", `/api/projects/${p.id}/requires`, {item: x, done: e.target.checked}))}), x)))) : h("div", {class: "panel empty"}, "这份计划没有要你事先准备的东西。"),
+    r.tools.length ? [h("h2", {}, "用到的垂直模型"), h("div", {class: "panel"}, r.tools.join("、"))] : null];
+}
+
+function vChange(p) {
+  const running = ["running", "paused"].includes(p.status);
+  const ta = h("textarea", {placeholder: "例如：看了样片，视频只做 2 分钟，片尾用图片代替。", "aria-label": "变更指令"});
+  const sel = h("select", {"aria-label": "针对哪一步"}, h("option", {value: ""}, "不确定影响哪几步，让 Claude 判断"));
+  p.tasks.filter(t => t.type === "work" && t.status !== "cancelled").forEach(t => sel.append(h("option", {value: t.id}, `只针对：${t.title}（${t.assignee}）`)));
+  const opName = {revise: "改要求", cancel: "取消", add: "新增", reassign: "改派", message: "知会", pause: "暂停", resume: "恢复"};
+  const title = id => (p.tasks.find(t => t.id === id) || {}).title || id;
+  return [running ? h("div", {class: "panel"}, h("h3", {}, "中途改主意"), h("p", {class: "sub", style: "margin:0 0 8px"}, "说一句就行。会先给你看影响哪几步、怎么改，你确认后才生效；正在干活的 agent 必须确认新要求才能交活。"),
+    ta, h("div", {class: "row", style: "margin-top:8px"}, h("div", {style: "flex:1;min-width:220px"}, sel), h("button", {class: "go", onclick: () => { if (!ta.value.trim()) return toast("先写要改什么");
+      const b = {text: ta.value.trim()}; if (sel.value) b.task_id = sel.value; act(() => api("POST", `/api/projects/${p.id}/directives`, b), "收到，正在分析影响"); }}, "提交"))) : h("div", {class: "panel empty"}, "项目开工后才能下变更指令。"),
+    h("h2", {}, "变更记录"),
+    p.directives.length ? p.directives.map(d => h("div", {class: "panel", style: "margin-bottom:10px"},
+      h("div", {class: "spread"}, h("strong", {}, d.text), chip({received: "waiting", proposed: "pending", applied: "done", rejected: "cancelled"}[d.status], {received: "分析中", proposed: "等你确认", applied: "已生效", rejected: "已放弃"}[d.status])),
+      d.analysis ? h("p", {class: "sub", style: "margin:6px 0"}, d.analysis) : null,
+      d.changes.length ? h("table", {}, d.changes.map(c => h("tr", {}, h("td", {style: "width:70px"}, opName[c.op]), h("td", {}, c.op === "add" ? c.title + "（交给 " + c.agent + "）" : c.op === "message" ? "告诉 " + c.to : title(c.task_id),
+        h("div", {class: "sub"}, c.spec || c.body || c.do || "", c.est_hours != null ? `　工时改为 ${c.est_hours} 小时` : "", c.agent && c.op === "reassign" ? "　改给 " + c.agent : "", c.reopen ? "　需要返工" : "")), h("td", {class: "sub"}, c.reason)))) : null,
+      d.status === "proposed" ? h("div", {class: "row", style: "margin-top:10px"}, h("button", {class: "ok", onclick: () => act(() => api("POST", `/api/projects/${p.id}/directives/${d.id}/apply`, {approved: true}), "变更已生效")}, "确认，按这个改"),
+        h("button", {onclick: () => act(() => api("POST", `/api/projects/${p.id}/directives/${d.id}/apply`, {approved: false}), "已放弃")}, "算了")) : null,
+      h("div", {class: "sub", style: "margin-top:6px"}, tfmt(d.created_at) + (d.source ? "，分析来自 " + d.source : "")))) : h("div", {class: "panel empty"}, "还没有变更。")];
+}
+
+function vEvents(p) {
+  const name = {"task.claimed": "认领了", "task.completed": "做完了", "task.progress": "报进度", "task.failed": "失败", "task.blocked": "卡住", "task.handoff": "转交", "task.approval_needed": "等你放行",
+    "task.revision_acked": "确认了新要求", "project.plan_ready": "计划出来了", "project.proposal_received": "交了方案", "task.assignee_offline": "派给了离线的 agent", "task.stale": "认领后没动静", "task.unclaimed_escalated": "没人认领",
+    "project.completed": "项目完成", "directive.proposed": "变更分析好了", "task.overrun": "超时", "project.budget_warning": "预算到 80%", "project.budget_exceeded": "预算用完", "message": "留言", "task.cancelled": "取消", "task.upstream_changed": "上游变了", "project.stalled": "停摆", "task.approval_denied": "审批被拒"};
+  return (p.events || []).length ? h("div", {class: "list"}, p.events.map(e => h("div", {}, h("div", {}, e.data.agent || e.data.by || e.data.from ? who(e.data.agent || e.data.by || e.data.from) : null, " ", name[e.type] || e.type, e.data.title ? "：" + e.data.title : "",
+    e.data.note || e.data.summary || e.data.body ? h("div", {class: "sub"}, String(e.data.note || e.data.summary || e.data.body).slice(0, 160)) : null), h("span", {class: "sub"}, tfmt(e.created_at))))) : h("div", {class: "panel empty"}, "还没有动态。");
+}
+
+async function exportProject(p) {
+  try {
+    const r = await fetch(`/api/projects/${p.id}/export`, {headers: {"X-Hub-Token": S.token || ""}});
+    if (!r.ok) throw new Error("导出失败：" + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = `${p.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40)}-${p.id}.md`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { alert(e.message); }
+}
+
+async function exportTrace(url, filename) {
+  try {
+    const r = await fetch(url, {headers: {"X-Hub-Token": S.token || ""}});
+    if (!r.ok) throw new Error("导出失败：" + r.status);
+    const u = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = u; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+  } catch (e) { alert(e.message); }
+}
+
+function vFiles(p) {
+  const fs = p.files || [];
+  const fmt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  const dl = async f => {
+    try {
+      const r = await fetch(`/api/files/${f.id}`, {headers: {"X-Hub-Token": S.token || ""}});
+      if (!r.ok) throw new Error("下载失败：" + r.status);
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+      a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { alert(e.message); }
+  };
+  const pick = h("input", {type: "file", "aria-label": "选择要上传的附件", onchange: async () => {
+    const f = pick.files[0]; if (!f) return;
+    S.upMsg = `正在上传 ${f.name}（${fmt(f.size)}）…`; render();
+    try {
+      const r = await fetch(`/api/files?project=${encodeURIComponent(p.id)}&name=${encodeURIComponent(f.name)}`,
+        {method: "POST", headers: {"X-Hub-Token": S.token || "", "Content-Type": "application/octet-stream"}, body: f});
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || r.status);
+      S.upMsg = `已上传 ${f.name}。智能体下次醒来，说明里会带上下载命令。`;
+    } catch (e) { S.upMsg = "上传失败：" + e.message; }
+    load();
+  }});
+  return h("details", {style: "margin-top:8px", open: fs.length ? "" : null},
+    h("summary", {class: "sub", style: "cursor:pointer"}, `附件（${fs.length}）`),
+    h("div", {style: "margin-top:6px"},
+      h("p", {class: "sub", style: "margin:0 0 6px"}, "音频、图片、资料都可以传。智能体用自己的口令下载；默认 7 天后自动清理，想多留几天点“保留”。"),
+      pick, S.upMsg ? h("p", {class: "sub"}, S.upMsg) : null,
+      ...fs.map(f => h("div", {class: "row", style: "margin-top:6px;align-items:center"},
+        h("span", {}, f.name), h("span", {class: "sub"}, `${fmt(f.size)}　${f.uploaded_by} 上传　${f.expired ? "已过期" : "到期 " + f.expires_at.slice(5, 16).replace("T", " ")}`),
+        f.expired ? null : h("button", {onclick: () => dl(f)}, "下载"),
+        f.expired ? null : h("button", {onclick: () => act(() => api("POST", `/api/files/${f.id}/keep`, {days: 30}), "已保留 30 天")}, "保留 30 天"),
+        h("button", {class: "no", onclick: () => { if (confirm("删掉这个附件？")) act(() => api("POST", `/api/files/${f.id}/delete`, {}), "已删除"); }}, "删除")))));
+}
+
+function vProject() {
+  const p = S.proj;
+  if (!p || p.id !== route().id) return h("div", {class: "empty"}, "加载中…");
+  if (S.tab === "board" && !p.tasks.length) S.tab = "plan";
+  const tabs = [["plan", "方案与计划"], ["board", "执行看板"], ["schedule", "日程"], ["res", "资源"], ["change", "变更与对话"], ["events", "动态"]];
+  const ctl = (a, label, msg, cls) => h("button", {class: cls, onclick: () => act(() => api("POST", `/api/projects/${p.id}/${a}`, {}), msg)}, label);
+  const cancelCtl = S.confirmCancel === "p:" + p.id ? [h("span", {class: "sub"}, "取消整个项目？没做完的任务会一并取消。"),
+    h("button", {class: "no", onclick: () => { S.confirmCancel = null; act(() => api("POST", `/api/projects/${p.id}/cancel`, {}), "已取消"); }}, "确定取消项目"),
+    h("button", {onclick: () => { S.confirmCancel = null; keepRender(); }}, "先不取消")]
+    : h("button", {class: "no", onclick: () => { S.confirmCancel = "p:" + p.id; keepRender(); }}, "取消项目");
+  const next = p.tasks.filter(t => ["doing", "pending"].includes(t.status)).slice(0, 3).map(t => `${t.assignee === S.me.agent ? "你" : t.assignee}：${t.title}`).join("；");
+  return [h("div", {class: "spread"}, h("div", {}, h("h1", {}, p.title), h("div", {class: "row sub"}, chip(PCLS[p.status], PST[p.status]), h("span", {}, `统筹 ${p.manager}`), h("span", {}, `${p.counts.done || 0} / ${p.total} 步`), h("span", {}, `已花 ${money(p.spent_usd)}` + (p.budget_usd ? ` / ${money(p.budget_usd)}` : "")))),
+    h("div", {class: "row"}, h("button", {onclick: () => exportProject(p)}, "导出成文档"), S.me.owner ? h("button", {onclick: () => exportTrace(`/api/projects/${p.id}/trace`, `${p.id}-完整过程.md`)}, "导出完整过程") : null, p.status === "running" ? ctl("pause", "暂停项目", "已暂停") : null, p.status === "paused" ? ctl("resume", "恢复", "已恢复") : null,
+      !["done", "cancelled"].includes(p.status) ? cancelCtl : null)),
+    p.total ? h("div", {style: "margin-top:10px"}, bar(p.progress)) : null,
+    next ? h("p", {class: "sub", style: "margin:8px 0 0"}, "下一步　" + next) : null,
+    h("details", {style: "margin-top:8px"}, h("summary", {class: "sub", style: "cursor:pointer"}, "项目说明"), h("div", {class: "pre", style: "margin-top:6px"}, p.brief + (p.constraints ? "\n\n限制：" + p.constraints : ""))),
+    vFiles(p),
+    h("div", {class: "tabs", role: "tablist"}, tabs.map(([k, l]) => h("button", {class: S.tab === k ? "on" : "", role: "tab", "aria-selected": S.tab === k, onclick: () => { S.tab = k; render(); }}, l,
+      k === "change" && p.directives.some(d => d.status === "proposed") ? " ●" : ""))),
+    {plan: vPlan, board: vBoard, schedule: vSchedule, res: vResources, change: vChange, events: vEvents}[S.tab](p)];
+}
+
+function vTeam() {
+  const o = S.ov;
+  const card = a => {
+    const c = a.cost || {}, f = {};
+    const num = (k, v) => (f[k] = h("input", {type: "number", step: "any", min: 0, value: v ?? "", style: "width:110px", "aria-label": k}));
+    const skills = h("textarea", {style: "min-height:70px", "aria-label": "熟练度"}, Object.entries(a.skills || {}).map(([k, v]) => `${k}:${v}`).join("  "));
+    const save = () => act(async () => {
+      const sk = {}; skills.value.split(/[\s,，]+/).forEach(x => { const [k, v] = x.split(/[:：]/); if (k && v && !isNaN(+v)) sk[k] = +v; });
+      const cost = Object.assign({}, c, {plan: f.plan.value, monthly_usd: f.m.value === "" ? null : +f.m.value, usd_per_hour: +f.h.value || 0});
+      if (a.kind === "provider") cost.usd_per_task = +f.t.value || 0;
+      const b = {skills: sk, cost, max_parallel: +f.p.value || 1};
+      if (f.lat) b.latency_min = +f.lat.value || 0;
+      if (a.kind === "provider") b.via = f.via.value.split(/[\s,，]+/).filter(Boolean);
+      await api("POST", "/api/registry/" + a.name, b); }, "已保存");
+    return h("div", {class: "panel"}, h("div", {class: "spread"}, h("div", {}, h("span", {class: "dot" + (a.online ? " on" : "")}), " ", who(a.name), h("span", {class: "sub"}, "  " + a.display)),
+      h("span", {class: "sub"}, a.kind === "provider" ? "垂直模型" : a.online ? "在线" : a.last_seen ? "离线，最后出现 " + tfmt(a.last_seen) : "还没接入")),
+      h("p", {class: "sub", style: "margin:6px 0"}, a.role), a.notes ? h("p", {class: "sub", style: "margin:6px 0"}, a.notes) : null,
+      (a.bots || []).length ? h("p", {class: "sub", style: "margin:6px 0"}, "下面的 Bot：" + a.bots.map(b => `${b.name}（${(b.skills || []).join("、")}）`).join("；")) : null,
+      (a.track || []).length ? h("p", {class: "sub", style: "margin:6px 0"}, "交付记录：" + a.track.map(t => `${t.skill} 成 ${t.done} 败 ${t.failed} 返工 ${t.reworked}`).join("；")) : null,
+      a.kind !== "provider" ? [h("label", {}, "熟练度（0 到 5，写成 能力:分数，空格隔开）"), skills] : null,
+      h("label", {}, "订阅档位"), (f.plan = h("input", {value: c.plan || "", "aria-label": "订阅档位"})), c.quota ? h("div", {class: "sub"}, c.quota) : null,
+      h("div", {class: "row", style: "margin-top:8px;align-items:flex-end"}, h("div", {}, h("label", {}, "月费 $"), num("m", c.monthly_usd)), h("div", {}, h("label", {}, "每小时边际成本 $"), num("h", c.usd_per_hour)),
+        a.kind === "provider" ? h("div", {}, h("label", {}, "每次调用 $"), num("t", c.usd_per_task)) : [h("div", {}, h("label", {}, "同时能干几件"), num("p", a.max_parallel)), h("div", {}, h("label", {}, "多久能看到新活（分钟）"), num("lat", a.latency_min))],
+        a.kind === "provider" ? (num("p", a.max_parallel), h("div", {style: "flex:1;min-width:150px"}, h("label", {}, "哪家能调用它"), (f.via = h("input", {value: (a.via || []).join(" "), "aria-label": "哪家能调用"})))) : null,
+        h("button", {onclick: save}, "保存")),
+      a.kind !== "provider" ? h("details", {style: "margin-top:8px"}, h("summary", {class: "sub", style: "cursor:pointer"}, "看它下次醒来会拿到什么"),
+        h("button", {style: "margin:6px 0", onclick: async () => {
+          try { const r = await fetch(`/api/agent/next?as=${encodeURIComponent(a.name)}&preview=1`, {headers: {"X-Hub-Token": S.token || ""}});
+            S.brief = S.brief || {}; S.brief[a.name] = r.ok ? await r.text() : "读取失败：" + r.status; } catch (e) { S.brief = S.brief || {}; S.brief[a.name] = e.message; }
+          render(); }}, "刷新"),
+        h("div", {class: "pre"}, (S.brief || {})[a.name] || "点“刷新”查看。这只是预览：不会认领任务，也不会把留言标成已读。")) : null);
+  };
+  return [h("div", {class: "spread"}, h("div", {}, h("h1", {}, "团队"), h("div", {class: "sub"}, "Claude 分工时看这里登记的熟练度、成本和实际交付记录。数字是初始估计，按你的实际订阅和体验改。")),
+    h("button", {onclick: () => act(() => api("POST", "/api/notify/test", {}), "测试通知已发出")}, "发一条测试通知")),
+    h("p", {class: "sub"}, `推送渠道：${o.push_channels.join("、") || "没配"}；统筹的大脑：${o.chief_ready ? "已启用" : "没配凭证，用兜底规则"}；中枢版本 ${o.version}`),
+    o.chief && o.chief.choices ? h("div", {class: "card", style: "margin:10px 0"},
+      h("div", {class: "row"}, h("b", {}, "统筹用哪个大脑"),
+        h("select", {"aria-label": "统筹用哪个大脑", onchange: e => act(() => api("POST", "/api/chief/backend", {backend: e.target.value}), "已切换")},
+          o.chief.choices.map(c => h("option", Object.assign({value: c.id}, c.id === o.chief.setting ? {selected: true} : {}), c.label + (c.ready ? "" : "（没配好）"))))),
+      h("div", {class: "sub"}, "Claude 账号或 Claude Code 出问题时，在这里切到别的模型，立刻生效，不用登录服务器。“自动”会按顺序试，前一个失败就换下一个。当前顺序：" +
+        (o.chief.active.length ? o.chief.active.map(x => (o.chief.choices.find(c => c.id === x) || {label: x}).label).join(" → ") : "没有可用的，用兜底规则"))) : null,
+    h("div", {class: "grid", style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr));margin-top:14px"}, o.agents.filter(a => a.kind !== "human").map(card))];
+}
+
+// 后台自动刷新会重建整页：先把用户已经填的内容记下来，重建后放回去（按 标签+类型+提示文字+第几个 对应）
+const formKey = (el, seen) => { const base = [el.tagName, el.type, el.placeholder || "", el.getAttribute("aria-label") || ""].join("|"); seen[base] = (seen[base] || 0) + 1; return base + "#" + seen[base]; };
+function snapForm() {
+  const seen = {}, out = {};
+  $app.querySelectorAll("input,textarea,select").forEach(el => { out[formKey(el, seen)] = el.type === "checkbox" || el.type === "radio" ? el.checked : el.value; });
+  $app.querySelectorAll("details").forEach(d => { const s = d.querySelector("summary"); if (s) out["__d:" + s.textContent] = d.open; });
+  return out;
+}
+function restoreForm(snap) {
+  const seen = {};
+  $app.querySelectorAll("details").forEach(d => { const s = d.querySelector("summary"); const k = s && "__d:" + s.textContent; if (k && k in snap) d.open = snap[k]; });
+  $app.querySelectorAll("input,textarea,select").forEach(el => {
+    const k = formKey(el, seen);
+    if (!(k in snap)) return;
+    const v = snap[k];
+    if (typeof v === "boolean") el.checked = v;
+    else if (el.tagName === "SELECT") { if ([...el.options].some(o => o.value === v)) el.value = v; }
+    else el.value = v;
+  });
+}
+/* 重建页面时记住各个可滚动区域（线路图左右滑动、长文本框、整页）的位置，重建完放回去，不然每次刷新都会弹回最左边 */
+const SCROLLERS = '.map,.pre,.tabs,[style*="overflow"]';
+function snapScroll() {
+  return {hash: location.hash, y: window.scrollY, boxes: [...$app.querySelectorAll(SCROLLERS)].map(el => [el.scrollLeft, el.scrollTop])};
+}
+function restoreScroll(s) {
+  if (!s || s.hash !== location.hash) return;
+  [...$app.querySelectorAll(SCROLLERS)].forEach((el, i) => { const b = s.boxes[i]; if (b) { el.scrollLeft = b[0]; el.scrollTop = b[1]; } });
+  if (Math.abs(window.scrollY - s.y) > 2) window.scrollTo(0, s.y);
+}
+function render() {
+  const keep = document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+  if (keep && render.auto) return;
+  if (render.auto && route().page === "new") return;  // 填表页不需要后台刷新
+  // 数据没变就不重建页面：展开的折叠栏、滚动位置、正在看的内容都不会被打断
+  const sig = JSON.stringify([S.ov, S.proj, S.res, S.err, S.tab, S.brief, S.upMsg, location.hash, !!S.token]);
+  if (render.auto && sig === render.sig && $app.children.length) return;
+  render.sig = sig;
+  const snap = render.auto && $app.children.length ? snapForm() : null;
+  const scr = $app.children.length ? snapScroll() : null;
+  $app.replaceChildren();
+  if (!S.token || !S.me || !S.me.owner) return $app.append(vLogin());
+  if (!S.ov) return $app.append(h("div", {class: "empty"}, S.err || "加载中…"));
+  const r = route();
+  const link = (hash, label, n) => h("a", {href: hash, class: (hash === "#/" ? r.page === "home" : location.hash.startsWith(hash)) ? "on" : ""}, label, n ? h("span", {class: "badge"}, n) : null);
+  const view = r.page === "r" ? vResult() : r.page === "t" ? vTask() : r.page === "new" ? vNew() : r.page === "h" ? vHistory() : r.page === "p" ? vProject() : r.page === "team" ? vTeam() : vHome();
+  $app.append(h("div", {class: "shell"},
+    h("nav", {"aria-label": "主导航"}, h("div", {class: "brand"}, "Agent Hub", h("small", {}, "调度台")), link("#/", "总览", S.ov.todo.length), link("#/new", "新项目"), link("#/team", "团队"),
+      h("div", {class: "foot"}, `${S.me.agent}`, h("br"), h("a", {href: "#", style: "padding:0;display:inline", onclick: e => { e.preventDefault(); S.token = null; S.me = null; try { sessionStorage.removeItem("hub_token"); } catch (x) {} render(); }}, "退出"))),
+    h("main", {}, S.err ? h("div", {class: "warn"}, S.err) : null, view, legalNotice())));
+  if (snap) restoreForm(snap);
+  restoreScroll(scr);
+}
+window.addEventListener("hashchange", () => { S.tl = {id: null, open: false, items: null, err: ""}; if (route().page !== "h") S.hist.loaded = false; S.sel = null; S.draftPlan = null; if (route().page !== "p") S.proj = null; if (route().page !== "r") S.res = null; load(); });
+setInterval(() => { if (!S.token || S.busy || document.hidden) return; if (["r", "t", "h"].includes(route().page)) return; if (String(window.getSelection() || "").length) return; if (S.draftPlan && S.draftPlan.dirty) return; render.auto = true; load().finally(() => { render.auto = false; }); }, 6000);
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    # 不用 ubuntu-latest：它已经升到 Ubuntu 26.04，GitHub 没有那个系统上的 Python 3.8，装 Python 这步就失败（和代码无关）
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false   # 一个版本失败不要把另一个版本取消掉，才看得出是哪个版本的问题
+      matrix:
+        python: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: bash hub/tests/run-all.sh
