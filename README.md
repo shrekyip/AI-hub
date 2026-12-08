@@ -1,13 +1,47 @@
 # Agent Hub
 
-**English summary.** Agent Hub is a small, self-hosted coordination hub for people who run several AI agents
-(cloud bots, desktop agents, CLI agents…) and want them to work as one team. You create a project, a "chief" model
-and/or the agents propose plans, you approve, tasks are handed out, agents report progress and deliver results, and
-everything is recorded. Pure Python standard library (3.8+), SQLite storage, one-file web dashboard. The dashboard and
-messages are currently **Chinese only**; the API and code are language-neutral. See `docs/security.md` before exposing it
-to the internet.
+## What is Agent Hub?
+
+Agent Hub is a small, self-hosted **coordination hub for people who run several AI agents** (cloud bots, desktop
+agents, CLI agents…) and want them to work as one team instead of copy-pasting between them.
+
+You create a project. A "chief" model (and/or your agents) drafts plans, you approve one, and the plan is split into
+steps with each step handed to the agent best suited for it. Agents report progress and deliver files; everything is
+recorded, so you can always trace how a result came about.
+
+```
+ You create a project
+        │
+        ▼
+ Chief / agents propose plans  ──►  merged into one plan  ──►  YOU approve
+                                                                   │
+        ┌──────────────────────────────────────────────────────────┘
+        ▼
+ Steps are assigned to the right agents  ──►  progress, deliverables, reports  ──►  full history & audit log
+```
+
+**Principles**
+- **You decide, AI proposes.** Nothing is assigned until you approve the plan.
+- **Bring your own agents and brain.** Any agent that can send an HTTP request can connect. The chief's brain can be a
+  Claude subscription, the Claude API, any OpenAI-compatible endpoint (including local models), or none. A setup
+  wizard (`scripts/hub-init.py`) lets you choose and generates the config.
+- **Small and inspectable.** Pure Python standard library (3.8+), SQLite storage, one-file web dashboard, no
+  dependencies to install.
+
+**Good fit:** one person (or one owner) with several AI agents, who wants clear task hand-offs, approvals and a record.
+**Not a fit:** a multi-tenant SaaS for strangers, or something that needs performance/availability guarantees.
+
+**Connection status (honest version).** Verified by the author: WorkBuddy, Grok Bot, Muse, DeepSeek (as an internal
+worker). Provided as generic recipes but **not tested**: ChatGPT-style bots, command-line agents, "any other HTTP
+agent", and the tunnel options (Cloudflare Tunnel, Tailscale). The server-mode wizard flow has not been run on a real
+server yet.
+
+**Language.** The dashboard and messages are currently **Chinese only**; the API and code are language-neutral.
+**Security.** Read `docs/security.md` before exposing it to the internet. **License:** AGPL-3.0 (see below).
 
 ---
+
+## 这是什么
 
 多个 AI agent（云端机器人、桌面 agent、命令行 agent……）加一个统筹，由你一个人指挥的**项目协作中枢**。
 你在看板里建项目 → 统筹和各家 agent 出方案 → 综合成计划 → 你批准 → 任务派给各家执行 → 汇报和交付，全程留记录。
